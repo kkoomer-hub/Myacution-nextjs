@@ -1,0 +1,111 @@
+/* =========================================================
+   screen.js — 3단 게이트(권리·가격·자금) 판정 + 점수
+   근거: auction-screen 스킬 + 인터뷰에서 정한 배제 기준
+   판정: pass(통과) / caution(주의) / check(확인필요) / exclude(배제)
+   ========================================================= */
+window.AW = window.AW || {};
+
+AW.screen = (function () {
+  const VERDICT = {
+    pass:    { label: '통과',     rank: 0 },
+    caution: { label: '주의',     rank: 1 },
+    check:   { label: '확인필요', rank: 2 },
+    exclude: { label: '배제',     rank: 3 }
+  };
+
+  function gateRights(p, cfg) {
+    const out = { name: '권리', verdict: 'pass', reasons: [], cautions: [], checks: [...(p.checks || [])] };
+    p.rights.forEach((code) => {
+      const cls = cfg.rights[code] || 'caution';
+      if (cls === 'exclude') out.reasons.push(`${code} — 즉시 배제 항목`);
+      else if (cls === 'caution') out.cautions.push(code);
+    });
+    if (out.reasons.length) out.verdict = 'exclude';
+    else if (out.checks.length) out.verdict = 'check';
+    else if (out.cautions.length) out.verdict = 'caution';
+    return out;
+  }
+
+  function gatePrice(p, mkt, est, totalCost, cfg) {
+    const out = { name: '가격', verdict: 'pass', reasons: [], cautions: [], checks: [] };
+    if (!mkt.value) {
+      out.verdict = 'exclude';
+      out.reasons.push('시세 검증 불가 — 최근 12개월 동일단지·동일평형 실거래 0건');
+      return out;
+    }
+    if (mkt.source === '수동입력') out.cautions.push('시세는 수동 입력값 (실거래 검증 아님)');
+    if (mkt.widened) out.cautions.push(`실거래가 부족해 시세 산정 기간을 ${Math.round(mkt.windowDays / 30)}개월로 넓힘`);
+    const am = p.appraisal / mkt.value;
+    if (am > cfg.price.maxAppraisalToMarket) {
+      out.reasons.push(`감정가 과대 — 감정가÷시세 ${(am * 100).toFixed(1)}% > ${Math.round(cfg.price.maxAppraisalToMarket * 100)}%`);
+    }
+    if (!est.ok) {
+      out.checks.push(`예상 낙찰가 산정 불가 — ${est.reason}`);
+    } else {
+      const bid = est.plans[0].bid;
+      if (bid + totalCost >= mkt.value * cfg.price.minMarginRatio) {
+        out.reasons.push(`수익 없음 — 예상낙찰가+부대비용이 시세의 ${Math.round(((bid + totalCost) / mkt.value) * 100)}%`);
+      }
+    }
+    if (out.reasons.length) out.verdict = 'exclude';
+    else if (out.checks.length) out.verdict = 'check';
+    else if (out.cautions.length) out.verdict = 'caution';
+    return out;
+  }
+
+  function gateFunds(p, client, bid, mkt, cfg) {
+    const out = { name: '자금', verdict: 'pass', reasons: [], cautions: [], checks: [], skipped: false };
+    if (!client) { out.skipped = true; out.verdict = 'pass'; out.reasons = []; return out; }
+    const deposit = p.minPrice * 0.1;
+    const ln = AW.loan.limit(p, client, bid, mkt.value, cfg);
+    const need = AW.loan.cashNeed(p, client, bid, mkt.value, cfg);
+    out.loan = ln; out.need = need; out.deposit = deposit;
+    if (client.cash < deposit) out.reasons.push(`입찰보증금 부족 — 최저가 10% ${AW.ui.won(deposit)} > 가용현금 ${AW.ui.won(client.cash)}`);
+    if (need > client.cash) out.reasons.push(`예산 초과 — 필요 현금 ${AW.ui.won(need)} > 가용현금 ${AW.ui.won(client.cash)}`);
+    if (ln.manual) out.cautions.push('비주택 대출은 수동 입력값 — 대출상담사 확인 필요');
+    if (ln.statusNote) out.cautions.push(ln.statusNote);
+    if (!client.prefSido.includes(p.sido)) out.cautions.push(`선호 지역(${client.prefSido.join('·')}) 밖`);
+    if (!client.prefCats.includes(p.cat)) out.cautions.push('선호 용도 밖');
+    if (out.reasons.length) out.verdict = 'exclude';
+    else if (out.cautions.length) out.verdict = 'caution';
+    return out;
+  }
+
+  function score(p, mkt, bid, totalCost, gates) {
+    const merit = Math.max(0, (mkt.value - (bid + totalCost)) / mkt.value);
+    const meritPts = Math.min(1, merit / 0.2) * 40;
+    let liqPts;
+    if (p.households > 0) liqPts = Math.min(1, (mkt.n12 / p.households) / 0.06) * 40;
+    else liqPts = 12; // 상가·토지는 회전율 데이터 없음 → 보수적 기본값
+    let risk = 20;
+    if (p.eviction === '어려움') risk -= 8;
+    if ((p.unpaidFee || 0) >= 2000000) risk -= 5;
+    if (p.resale) risk -= 6;
+    risk -= gates[0].cautions.length * 4;
+    risk = Math.max(0, risk);
+    return { total: Math.round(meritPts + liqPts + risk), merit, meritPts: Math.round(meritPts), liqPts: Math.round(liqPts), riskPts: risk };
+  }
+
+  /* 물건 1건을 끝까지 분석 */
+  function analyze(p, client, cfg, comps) {
+    const mkt = AW.est.market(p, cfg);
+    const est = AW.est.estimate(p, comps, mkt.value, cfg);
+    const bid = est.ok ? est.plans[0].bid : p.minPrice;
+    const cost = AW.est.costs(p, bid, cfg);
+    const g1 = gateRights(p, cfg);
+    const g2 = gatePrice(p, mkt, est, cost.total, cfg);
+    const g3 = gateFunds(p, client, bid, mkt, cfg);
+    const gates = [g1, g2, g3];
+    const worst = gates.reduce((w, g) => (VERDICT[g.verdict].rank > VERDICT[w].rank ? g.verdict : w), 'pass');
+    const sc = (worst === 'pass' || worst === 'caution') && mkt.value ? score(p, mkt, bid, cost.total, gates) : null;
+    const maxBid = client ? AW.loan.maxBid(p, client, mkt.value, cfg) : null;
+    return {
+      p, mkt, est, bid, cost, gates, verdict: worst, score: sc, maxBid,
+      am: mkt.value ? p.appraisal / mkt.value : null,
+      discount: mkt.value && est.ok ? 1 - est.plans[0].bid / mkt.value : null,
+      breakEven: AW.est.breakEven(p, mkt.value, cfg)
+    };
+  }
+
+  return { analyze, VERDICT };
+})();

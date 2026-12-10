@@ -1,0 +1,69 @@
+/* =========================================================
+   tokens.css — 디자인 토큰
+   기본값: DESIGN.md (freee 공개 사이트 관측값)
+   '확장' 표시는 DESIGN.md에 없어 업무 대시보드용으로 추가한 값
+   ========================================================= */
+:root {
+  /* DESIGN.md 원본 */
+  --primary: #2864f0;
+  --primary-hover: #2761e8;      /* DESIGN.md header hover */
+  --primary-pressed: #245ad9;
+  --focus: #2256ce;
+  --canvas: #ffffff;
+  --tint: #ebf3ff;               /* surface-tint */
+  --text: #323232;
+  --muted: #595959;
+  --border: #e1dcdc;
+  --r-sm: 5px;                   /* header-action */
+  --r: 8px;                      /* action / card */
+  --on-primary: #ffffff;
+
+  /* 확장 — 업무 화면 */
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;          /* 표 헤더·사이드바 */
+  --row-hover: var(--tint);
+  --ok: #1a7f4b;   --ok-bg: #e6f4ec;
+  --warn: #8f5400; --warn-bg: #fff3e0;
+  --bad: #d0342c;  --bad-bg: #fdecea;
+  --check: #6b6b6b; --check-bg: #f0f0f0;
+
+  /* 타이포 — 폰트는 Noto Sans KR (JP판은 한글 글리프 없음) */
+  --font: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+  --fs-body: 14px;
+  --fs-small: 12px;
+  --fs-action: 16px;
+  --fs-h1: 22px;                 /* DESIGN.md heading 40px → 대시보드용 축소 */
+  --fs-h2: 16px;
+  --fs-kpi: 28px;
+
+  --sidebar-w: 224px;
+  --topbar-h: 56px;
+  --gap: 16px;
+  color-scheme: light;
+}
+
+/* 다크모드 — 시스템 설정을 따르되, 설정 화면에서 강제 가능 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary: #6b95ff; --primary-hover: #82a6ff; --primary-pressed: #5a86f5; --focus: #9bb8ff;
+    --on-primary: #0e1420;
+    --canvas: #121418; --surface: #1a1d22; --surface-2: #20242a; --tint: #1b2a4a;
+    --text: #e6e6e6; --muted: #a8a8a8; --border: #33373d;
+    --ok: #4cc38a;   --ok-bg: #143323;
+    --warn: #f0a73a; --warn-bg: #3a2a10;
+    --bad: #ff6b61;  --bad-bg: #3d1a18;
+    --check: #b0b0b0; --check-bg: #2a2d32;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --primary: #6b95ff; --primary-hover: #82a6ff; --primary-pressed: #5a86f5; --focus: #9bb8ff;
+  --on-primary: #0e1420;
+  --canvas: #121418; --surface: #1a1d22; --surface-2: #20242a; --tint: #1b2a4a;
+  --text: #e6e6e6; --muted: #a8a8a8; --border: #33373d;
+  --ok: #4cc38a;   --ok-bg: #143323;
+  --warn: #f0a73a; --warn-bg: #3a2a10;
+  --bad: #ff6b61;  --bad-bg: #3d1a18;
+  --check: #b0b0b0; --check-bg: #2a2d32;
+  color-scheme: dark;
+}

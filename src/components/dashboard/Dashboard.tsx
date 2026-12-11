@@ -11,6 +11,7 @@ import { dateLabel, dday, pct, won } from '@/lib/format';
 import { useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
 import { VerdictBadge } from '../ui';
+import ScoreMeter, { ScoreLegend } from '../charts/ScoreMeter';
 
 const open = (id: string) => `/detail/${encodeURIComponent(id)}`;
 
@@ -68,17 +69,18 @@ export default function Dashboard() {
       <div key="top" className="card"><h2>점수 TOP 5 <span className="sub">통과·주의 물건</span></h2>
         {top.length ? (
           <ul className="list-plain">{top.map((a, i) => (
-            <li key={a.p.id}>
-              <span className="strong num" style={{ width: 18 }}>{i + 1}</span>
+            <li key={a.p.id} className="score-row">
+              <span className="strong num" style={{ width: 18, alignSelf: 'flex-start' }}>{i + 1}</span>
               <div className="grow">
                 <Link href={open(a.p.id)} className="ellipsis" style={{ display: 'block' }}>{a.p.complex}</Link>
                 <span className="small muted">안정안 {won(a.est.ok ? a.est.plans[0].bid : null)} · 시세 대비 {pct(a.discount)} 할인</span>
+                <ScoreMeter s={a.score!} />
               </div>
-              <div style={{ width: 90 }}><div className="bar"><i style={{ width: `${a.score!.total}%` }} /></div></div>
-              <span className="num strong" style={{ width: 28, textAlign: 'right' }}>{a.score!.total}</span>
+              <span className="num strong" style={{ width: 32, textAlign: 'right', fontSize: 18, alignSelf: 'flex-start' }}>{a.score!.total}</span>
             </li>
           ))}</ul>
         ) : <div className="empty">통과한 물건이 없습니다</div>}
+        {top.length > 0 && <ScoreLegend />}
       </div>,
     );
   }

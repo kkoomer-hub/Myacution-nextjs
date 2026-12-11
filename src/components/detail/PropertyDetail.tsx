@@ -12,6 +12,9 @@ import { analyze } from '@/lib/engine/screen';
 import { dateLabel, dday, pct, pyeong, won, wonFull } from '@/lib/format';
 import { actions, useActiveClient, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Analysis, Config, EstimateOk, Gate } from '@/lib/types';
+import BidRangeChart from '../charts/BidRangeChart';
+import CompsChart from '../charts/CompsChart';
+import TradeChart from '../charts/TradeChart';
 import LocationCard from '../map/LocationCard';
 import { CommitInput, RightTags, StarButton, VerdictBadge } from '../ui';
 
@@ -179,11 +182,15 @@ function DetailBody({ a }: { a: Analysis }) {
         ) : m.source === '수동입력'
           ? <div className="notice warn">실거래 데이터 없음 — 수동 입력 시세를 사용 중입니다</div>
           : <div className="notice warn">12개월 실거래 0건 — 시세 검증 불가</div>}
+        <TradeChart trades={p.trades} mkt={m} saleDate={p.saleDate} appraisal={p.appraisal} stableBid={a.est.ok ? a.est.plans[0].bid : null} />
         {p.trades.length > 0 && (
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>계약일</th><th className="r">층</th><th className="r">거래가</th></tr></thead>
-            <tbody>{p.trades.map((t, i) => <tr key={i}><td className="num">{t.date}</td><td className="r">{t.floor}층</td><td className="r">{won(t.price)}</td></tr>)}</tbody>
-          </table></div>
+          <details className="table-toggle">
+            <summary>표로 보기 ({p.trades.length}건)</summary>
+            <div className="table-wrap"><table className="data">
+              <thead><tr><th>계약일</th><th className="r">층</th><th className="r">거래가</th></tr></thead>
+              <tbody>{p.trades.map((t, i) => <tr key={i}><td className="num">{t.date}</td><td className="r">{t.floor}층</td><td className="r">{won(t.price)}</td></tr>)}</tbody>
+            </table></div>
+          </details>
         )}
       </div>,
     );
@@ -197,12 +204,18 @@ function DetailBody({ a }: { a: Analysis }) {
     two.push(
       <div key="comps" className="card"><h2>낙찰사례 표본 <span className="sub">동일구·동일단계 {comps.length}건</span></h2>
         {comps.length ? (
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>매각일</th><th>위치</th><th className="r">감정가÷시세</th><th className="r">낙찰가율</th></tr></thead>
-            <tbody>{comps.map((c) => (
-              <tr key={c.caseNo}><td className="num">{c.date}</td><td>{c.dong} · {c.complex}</td><td className="r">{pct(c.am)}</td><td className="r strong">{pct(c.rate)}</td></tr>
-            ))}</tbody>
-          </table></div>
+          <>
+            <CompsChart comps={comps} p={p} applied={a.est.ok ? a.est.r : null} anchor={a.est.ok ? a.est.anchorRate : null} />
+            <details className="table-toggle">
+              <summary>표로 보기 ({comps.length}건)</summary>
+              <div className="table-wrap"><table className="data">
+                <thead><tr><th>매각일</th><th>위치</th><th className="r">감정가÷시세</th><th className="r">낙찰가율</th></tr></thead>
+                <tbody>{comps.map((c) => (
+                  <tr key={c.caseNo}><td className="num">{c.date}</td><td>{c.dong} · {c.complex}</td><td className="r">{pct(c.am)}</td><td className="r strong">{pct(c.rate)}</td></tr>
+                ))}</tbody>
+              </table></div>
+            </details>
+          </>
         ) : <div className="empty">사례 없음</div>}
       </div>,
     );
@@ -243,12 +256,6 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
   if (draftFor !== bid) { setDraftFor(bid); setDraft(null); }
   const shown = draft ?? bid;
 
-  const pts = [p.minPrice, e.interval[0], e.interval[1], a.mkt.value, a.breakEven].filter((v): v is number => !!v);
-  const lo = Math.min(...pts) * 0.97, hi = Math.max(...pts) * 1.03;
-  const pos = (v: number) => +((v - lo) / (hi - lo) * 100).toFixed(2);
-  const mark = (v: number | null, cls: string, label: string, below = false) =>
-    v ? <div className={`mark ${cls} ${below ? 'b' : ''}`} style={{ left: `${pos(v)}%` }}><span>{label}</span></div> : null;
-
   // 입력을 끝내면(change) 최저가 아래는 최저가로 올리고, 자금·부대비용 카드까지 다시 계산
   const commit = (raw: string) => {
     setDraft(null);
@@ -266,11 +273,7 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
           <button className="btn btn-sm btn-ghost" style={{ marginTop: 6, paddingLeft: 0 }} onClick={() => actions.setBid(p.id, pl.bid)}>이 금액으로 계산 →</button>
         </div>
       ))}</div>
-      <div className="band" aria-hidden="true">
-        <div className="track" />
-        <div className="ci" style={{ left: `${pos(e.interval[0])}%`, width: `${pos(e.interval[1]) - pos(e.interval[0])}%` }} />
-        {mark(p.minPrice, 'min', '최저가', true)}{mark(e.pred, 'pred', '점추정')}{mark(a.mkt.value, 'mkt', '시세', true)}{mark(a.breakEven, 'be', '수익한계')}
-      </div>
+      <BidRangeChart e={e} minPrice={p.minPrice} market={a.mkt.value} breakEven={a.breakEven} bid={shown} bidProb={prob(shown, e.pred, cfg)} />
       <dl className="kv small" style={{ marginTop: 14 }}>
         <dt>68% 예측구간</dt><dd>{won(e.interval[0])} ~ {won(e.interval[1])}</dd>
         <dt>수익성 한계선</dt><dd>{won(a.breakEven)} <span className="muted">(입찰가+부대비용 = 시세)</span></dd>

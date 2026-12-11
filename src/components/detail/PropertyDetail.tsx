@@ -12,6 +12,7 @@ import { analyze } from '@/lib/engine/screen';
 import { dateLabel, dday, pct, pyeong, won, wonFull } from '@/lib/format';
 import { actions, useActiveClient, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Analysis, Config, EstimateOk, Gate } from '@/lib/types';
+import LocationCard from '../map/LocationCard';
 import { CommitInput, RightTags, StarButton, VerdictBadge } from '../ui';
 
 export default function PropertyDetail({ id }: { id: string }) {
@@ -78,6 +79,11 @@ function DetailBody({ a }: { a: Analysis }) {
         </div>,
       );
     }
+  }
+
+  /* 위치·로드뷰 (카카오맵) */
+  if (isOn('map.detail')) {
+    sec.push(<LocationCard key={`loc-${p.id}`} p={p} verdict={a.verdict} />);
   }
 
   const two: ReactNode[] = [];

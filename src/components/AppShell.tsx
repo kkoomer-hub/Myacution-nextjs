@@ -2,7 +2,7 @@
 /* =========================================================
    AppShell — 사이드바 · 상단바(화면 제목·판정 고객 선택기·오늘 날짜) · 모바일 메뉴
    ========================================================= */
-import { LayoutDashboard, Menu, Search, Settings, Users, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, MapPinned, Menu, Search, Settings, Users, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -13,6 +13,7 @@ import { actions, useAppOrNull } from '@/lib/state/AppStateProvider';
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: '대시보드', icon: LayoutDashboard },
   { href: '/list', label: '물건 검색', icon: Search },
+  { href: '/map', label: '지도 검색', icon: MapPinned },
   { href: '/clients', label: '고객 관리', icon: Users },
   { href: '/settings', label: '설정', icon: Settings },
 ];
@@ -21,6 +22,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
 export function titleFor(pathname: string): string {
   if (pathname === '/') return '대시보드';
   if (pathname === '/list') return '물건 검색';
+  if (pathname === '/map') return '지도 검색';
   if (pathname === '/clients') return '고객 관리';
   if (pathname === '/settings') return '설정';
   const m = pathname.match(/^\/detail\/([^/]+)$/);

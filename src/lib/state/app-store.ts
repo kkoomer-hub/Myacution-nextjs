@@ -26,11 +26,12 @@ export interface ListState {
   hideExcluded: boolean;
   sort: string; // 컬럼 id에서 'col.'을 뺀 값
   dir: 1 | -1;
+  view: 'table' | 'map'; // 표 / 지도
 }
 
 export const DEFAULT_LIST: ListState = {
   cat: 'apt', sido: '', minA: '', maxA: '', minStage: '', from: '', to: '',
-  verdicts: [], excludeRights: [], budgetOnly: false, hideExcluded: false, sort: 'dday', dir: 1,
+  verdicts: [], excludeRights: [], budgetOnly: false, hideExcluded: false, sort: 'dday', dir: 1, view: 'table',
 };
 
 export const LIST_FILTER_RESET: Partial<ListState> = {

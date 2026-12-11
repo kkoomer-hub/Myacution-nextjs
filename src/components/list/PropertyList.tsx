@@ -3,7 +3,7 @@
    PropertyList — 물건 검색·목록 (용도 탭 · 필터 · 정렬 가능한 표)
    필터·정렬 상태는 앱 상태에 두어 다른 화면에 다녀와도 유지된다 (새로고침하면 초기화).
    ========================================================= */
-import { ChevronDown, ChevronUp, Star } from 'lucide-react';
+import { ChevronDown, ChevronUp, Map as MapIcon, Star, Table2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CATEGORIES } from '@/lib/config';
@@ -12,6 +12,7 @@ import { dateLabel, dday, pct, pyeong, won } from '@/lib/format';
 import { actions, useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import { LIST_FILTER_RESET, type ListState } from '@/lib/state/app-store';
 import type { Analysis, Verdict } from '@/lib/types';
+import ListMap from '../map/ListMap';
 import { Chip, CommitInput, RightTags, StarButton, Tag, VerdictBadge } from '../ui';
 
 interface Col {
@@ -32,6 +33,7 @@ export default function PropertyList() {
   const S = d.list;
   const cfg = d.cfg;
   const set = (patch: Partial<ListState>) => actions.setList(patch);
+  const showMap = S.view === 'map' && isOn('map.list');
 
   const rightsAll = [...new Set(d.sample.properties.flatMap((p) => p.rights))];
   const sidos = [...new Set(d.sample.properties.map((p) => p.sido))];
@@ -169,8 +171,20 @@ export default function PropertyList() {
 
       <div className="row" style={{ marginBottom: 8 }}>
         <span className="strong">{filtered.length}건</span>
-        <span className="muted small">· 행을 누르면 분석 화면으로 이동 · 컬럼은 설정에서 켜고 끌 수 있음</span>
+        <span className="muted small">
+          {showMap ? '· 지도에는 필터를 통과한 물건만 표시' : '· 행을 누르면 분석 화면으로 이동 · 컬럼은 설정에서 켜고 끌 수 있음'}
+        </span>
+        {isOn('map.list') && (
+          <>
+            <span className="spacer" style={{ flex: 1 }} />
+            <div className="seg" role="group" aria-label="보기 방식">
+              <button type="button" aria-pressed={!showMap} className={showMap ? '' : 'on'} onClick={() => set({ view: 'table' })}><Table2 className="icon" size="1em" aria-hidden="true" /> 표</button>
+              <button type="button" aria-pressed={showMap} className={showMap ? 'on' : ''} onClick={() => set({ view: 'map' })}><MapIcon className="icon" size="1em" aria-hidden="true" /> 지도</button>
+            </div>
+          </>
+        )}
       </div>
+      {showMap ? <ListMap items={filtered} /> : (
       <div className="table-wrap">
         <table className="data">
           <thead>
@@ -207,6 +221,7 @@ export default function PropertyList() {
           </tbody>
         </table>
       </div>
+      )}
     </>
   );
 }

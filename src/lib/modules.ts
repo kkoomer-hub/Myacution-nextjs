@@ -38,6 +38,9 @@ export const MODULES: ModuleDef[] = [
   { id: 'det.funds', group: '물건 상세', label: '자금·대출 한도' },
   { id: 'det.costs', group: '물건 상세', label: '부대비용' },
   { id: 'det.memo', group: '물건 상세', label: '내 메모·체크리스트' },
+  // 지도 (카카오맵)
+  { id: 'map.list', group: '지도', label: '물건 목록 지도 보기' },
+  { id: 'map.detail', group: '지도', label: '물건 상세 위치·로드뷰' },
 ];
 
 const OFF_BY_DEFAULT = ['col.rights'];

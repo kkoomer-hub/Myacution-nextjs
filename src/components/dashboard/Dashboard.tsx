@@ -7,13 +7,17 @@ import type { ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
 import { daysBefore } from '@/lib/engine/estimate';
 import { analyze } from '@/lib/engine/screen';
-import { dateLabel, dday, pct, won } from '@/lib/format';
+import { dateLabel, pct, won } from '@/lib/format';
 import { useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
-import { VerdictBadge } from '../ui';
+import { DDay, VerdictBadge } from '../ui';
 import ScoreMeter, { ScoreLegend } from '../charts/ScoreMeter';
 
 const open = (id: string) => `/detail/${encodeURIComponent(id)}`;
+
+const DIST: { v: Verdict; label: string }[] = [
+  { v: 'pass', label: '통과' }, { v: 'caution', label: '주의' }, { v: 'check', label: '확인필요' }, { v: 'exclude', label: '배제' },
+];
 
 export default function Dashboard() {
   const d = useApp();
@@ -25,20 +29,22 @@ export default function Dashboard() {
 
   const parts: ReactNode[] = [];
 
-  if (client) {
-    parts.push(<div key="notice" className="notice">현재 고객 <b>{client.name}</b> 기준으로 자금 게이트까지 판정 중입니다. 상단에서 고객을 바꿀 수 있습니다.</div>);
-  }
-
   if (isOn('dash.kpi')) {
     const week = all.filter((a) => within(a.p.saleDate, 7)).length;
+    const dist = DIST.map((x) => ({ ...x, n: count(x.v) }));
     parts.push(
-      <div key="kpi" className="grid grid-kpi">
-        <div className="card kpi"><div className="label">진행 물건</div><div className="value">{all.length}</div></div>
-        <div className="card kpi ok"><div className="label">통과</div><div className="value">{count('pass')}</div></div>
-        <div className="card kpi warn"><div className="label">주의</div><div className="value">{count('caution')}</div></div>
-        <div className="card kpi kpi-check"><div className="label">확인필요</div><div className="value">{count('check')}</div></div>
-        <div className="card kpi bad"><div className="label">배제</div><div className="value">{count('exclude')}</div></div>
-        <div className="card kpi"><div className="label">7일 내 입찰</div><div className="value">{week}</div></div>
+      <div key="kpi" className="card summary">
+        <div><div className="label">진행 물건</div><div className="value">{all.length}<small>건</small></div></div>
+        <div><div className="label">7일 내 입찰</div><div className="value">{week}<small>건</small></div></div>
+        <div className="dist">
+          <div className="label">판정 분포 <span>· {client ? `${client.name} 기준` : '고객 미선택 (자금 단계 생략)'}</span></div>
+          <div className="dist-bar" role="img" aria-label={dist.map((x) => `${x.label} ${x.n}건`).join(', ')}>
+            {dist.filter((x) => x.n).map((x) => <span key={x.v} className={`b-${x.v}`} style={{ flexGrow: x.n }} />)}
+          </div>
+          <div className="dist-legend">
+            {dist.map((x) => <span key={x.v} className={`st st-${x.v}`}>{x.label} <b className="num">{x.n}</b></span>)}
+          </div>
+        </div>
       </div>,
     );
   }
@@ -53,7 +59,7 @@ export default function Dashboard() {
           <ul className="list-plain">{rows.map((a) => (
             <li key={a.p.id}>
               <span className="num strong" style={{ width: 92 }}>{dateLabel(a.p.saleDate)}</span>
-              <span className="tag tag-blue">{dday(a.p.saleDate, d.today)}</span>
+              <span style={{ width: 40 }}><DDay date={a.p.saleDate} today={d.today} /></span>
               <Link className="grow ellipsis" href={open(a.p.id)}>{a.p.complex} <span className="muted small">{a.p.gu}</span></Link>
               <VerdictBadge v={a.verdict} />
             </li>
@@ -114,7 +120,7 @@ export default function Dashboard() {
           <ul className="list-plain">{favs.map((a) => (
             <li key={a.p.id}>
               <VerdictBadge v={a.verdict} /><Link className="grow ellipsis" href={open(a.p.id)}>{a.p.complex}</Link>
-              <span className="small muted num">{dday(a.p.saleDate, d.today)}</span>
+              <span className="small"><DDay date={a.p.saleDate} today={d.today} /></span>
             </li>
           ))}</ul>
         ) : <div className="empty">목록에서 ★를 눌러 관심물건을 추가하세요</div>}
@@ -129,7 +135,7 @@ export default function Dashboard() {
         {drops.length ? (
           <ul className="list-plain">{drops.map((a) => (
             <li key={a.p.id}>
-              <span className="tag tag-warn">{a.p.status}</span>
+              <span className="small warn-text" style={{ width: 48 }}>{a.p.status}</span>
               <Link className="grow ellipsis" href={open(a.p.id)}>{a.p.complex}</Link>
               <span className="small num">최저가 {won(a.p.minPrice)} <span className="muted">({Math.round(a.p.minPrice / a.p.appraisal * 100)}%)</span></span>
             </li>

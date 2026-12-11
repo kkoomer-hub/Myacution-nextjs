@@ -36,7 +36,7 @@ export function linkRoadview(
   const client = new kakao.maps.RoadviewClient();
   const el = document.createElement('div');
   el.className = 'rv-walker';
-  el.title = '로드뷰 보는 위치 — 끌어서 옮길 수 있습니다';
+  el.title = '로드뷰 보는 위치. 끌어서 옮길 수 있습니다';
   el.innerHTML = WALKER_SVG; // 고정 문자열 (사용자 입력 없음)
   const walker = new kakao.maps.CustomOverlay({ content: el, position: map.getCenter(), xAnchor: 0.5, yAnchor: 0.5, zIndex: 10, clickable: true });
 

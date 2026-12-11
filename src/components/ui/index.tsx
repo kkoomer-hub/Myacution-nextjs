@@ -1,24 +1,46 @@
 'use client';
 /* =========================================================
-   공통 UI 조각 — 판정 배지 · 태그 · 권리 태그 · 관심 별 · 칩 · 확정 입력
+   공통 UI 조각 · 판정 표식 · 태그 · 권리 표기 · D-day · 관심 별 · 칩 · 확정 입력
    ========================================================= */
 import { Star } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { VERDICT } from '@/lib/engine/screen';
+import { dday } from '@/lib/format';
 import { actions, useApp } from '@/lib/state/AppStateProvider';
 import type { Config, Property, Verdict } from '@/lib/types';
 
+/** 판정 표식 · 8px 사각 + 굵은 글자 (색만으로 구분하지 않도록 글자를 항상 함께 쓴다) */
 export function VerdictBadge({ v }: { v: Verdict }) {
-  return <span className={`badge badge-${v}`}><span className="dot" aria-hidden="true" />{VERDICT[v].label}</span>;
+  return <span className={`st st-${v}`}>{VERDICT[v].label}</span>;
+}
+
+/** 상태 표식 (판정 외: 자금 충분·생략 등). skip이면 속이 빈 사각 */
+export function StatusMark({ kind, children }: { kind: Verdict | 'skip'; children: ReactNode }) {
+  return <span className={`st st-${kind}`}>{children}</span>;
+}
+
+/** 엔진 문구의 '—', '→' 를 화면용으로 다듬는다 (엔진 출력은 기존 엔진과 대조 테스트 중이라 그대로 둔다) */
+export const tidy = (s: string): string => s.replace(/\s*—\s*/g, ': ').replace(/\s*→\s*/g, ', ');
+
+/** D-day · 평소엔 흐린 글자, 3일 이내면 빨간 굵은 글자 */
+export function DDay({ date, today }: { date: string; today: Date }) {
+  const n = Math.round((new Date(date + 'T00:00:00').getTime() - today.getTime()) / 86400000);
+  return <span className={`dday num ${n >= 0 && n <= 3 ? 'soon' : ''}`}>{dday(date, today)}</span>;
 }
 
 export function Tag({ children, kind = '' }: { children: ReactNode; kind?: string }) {
   return <span className={`tag ${kind}`}>{children}</span>;
 }
 
-/** 권리 태그 — 배제 항목은 빨강, 나머지는 주의 색 */
+/** 특수권리 · 테두리 없이 글자색만 (배제 항목은 빨강, 나머지는 주의 색) */
 export function RightTags({ p, cfg }: { p: Property; cfg: Config }) {
-  return <>{p.rights.map((r) => <Tag key={r} kind={cfg.rights[r] === 'exclude' ? 'tag-bad' : 'tag-warn'}>{r}</Tag>)}</>;
+  return (
+    <span className="rights">
+      {p.rights.map((r, i) => (
+        <span key={r}>{i > 0 && ', '}<span className={cfg.rights[r] === 'exclude' ? 'up' : 'warn-text'}>{r}</span></span>
+      ))}
+    </span>
+  );
 }
 
 /** 관심물건 별 — 누르면 관심 토글만 하고 클릭이 행으로 퍼지지 않는다 */

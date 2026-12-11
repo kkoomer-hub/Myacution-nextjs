@@ -34,7 +34,7 @@ export default function TradeChart({ trades, mkt, saleDate, appraisal, stableBid
   const multiYear = new Date(x0).getFullYear() !== new Date(x1).getFullYear();
   const monthLabel = (v: number) => {
     const m = new Date(v);
-    return multiYear && m.getMonth() === 0 ? `${String(m.getFullYear()).slice(2)}.${m.getMonth() + 1}월` : `${m.getMonth() + 1}월`;
+    return multiYear && m.getMonth() === 0 ? `${m.getFullYear()}.1` : `${m.getMonth() + 1}월`;
   };
   const step = months.length > 8 ? 2 : 1;
 

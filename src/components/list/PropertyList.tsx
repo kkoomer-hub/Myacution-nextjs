@@ -8,12 +8,12 @@ import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CATEGORIES } from '@/lib/config';
 import { VERDICT } from '@/lib/engine/screen';
-import { dateLabel, dday, pct, pyeong, won } from '@/lib/format';
+import { dateLabel, pct, pyeong, won } from '@/lib/format';
 import { actions, useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import { LIST_FILTER_RESET, type ListState } from '@/lib/state/app-store';
 import type { Analysis, Verdict } from '@/lib/types';
 import ListMap from '../map/ListMap';
-import { Chip, CommitInput, RightTags, StarButton, Tag, VerdictBadge } from '../ui';
+import { Chip, CommitInput, DDay, RightTags, StarButton, VerdictBadge } from '../ui';
 
 interface Col {
   id: string;
@@ -60,17 +60,17 @@ export default function PropertyList() {
     { id: 'col.fav', label: <Star className="icon" size="1em" aria-label="관심" />, cell: (a) => <StarButton id={a.p.id} /> },
     { id: 'col.verdict', label: '판정', sort: (a) => VERDICT[a.verdict].rank, cell: (a) => <VerdictBadge v={a.verdict} /> },
     { id: 'col.case', label: '사건번호', sort: (a) => a.p.id, cell: (a) => <><span className="num">{a.p.caseNo}</span><div className="small muted">{a.p.status}</div></> },
-    { id: 'col.addr', label: '단지·주소', cls: 'addr', cell: (a) => <><b>{a.p.complex}</b> <Tag>{a.p.kind}</Tag><div className="sub">{a.p.address}</div></> },
+    { id: 'col.addr', label: '단지·주소', cls: 'addr', cell: (a) => <><b className="ink">{a.p.complex}</b><div className="sub">{a.p.kind} · {a.p.gu} {a.p.dong}</div></> },
     { id: 'col.area', label: '전용(평)', r: true, sort: (a) => a.p.areaM2, cell: (a) => <>{pyeong(a.p.areaM2)}<div className="small muted">{a.p.areaM2}㎡</div></> },
     { id: 'col.appraisal', label: '감정가', r: true, sort: (a) => a.p.appraisal, cell: (a) => won(a.p.appraisal) },
     { id: 'col.min', label: '최저가', r: true, sort: (a) => a.p.minPrice, cell: (a) => <>{won(a.p.minPrice)}<div className="small muted">{Math.round(a.p.minPrice / a.p.appraisal * 100)}%</div></> },
     { id: 'col.market', label: '시세', r: true, sort: (a) => a.mkt.value || 0, cell: (a) => a.mkt.value ? <>{won(a.mkt.value)}<div className="small muted">{a.mkt.source}</div></> : <span className="muted">검증불가</span> },
-    { id: 'col.am', label: '감정가÷시세', r: true, sort: (a) => a.am || 9, cell: (a) => a.am ? <span className={a.am > cfg.price.maxAppraisalToMarket ? 'up strong' : a.am <= 0.95 ? 'down' : ''}>{pct(a.am)}</span> : '—' },
+    { id: 'col.am', label: '감정가÷시세', r: true, sort: (a) => a.am || 9, cell: (a) => a.am ? <span className={a.am > cfg.price.maxAppraisalToMarket ? 'up strong' : ''}>{pct(a.am)}</span> : <span className="muted">없음</span> },
     { id: 'col.est', label: '예상낙찰(안정)', r: true, sort: (a) => (a.est.ok ? a.est.plans[0].bid : 0), cell: (a) => a.est.ok ? <b>{won(a.est.plans[0].bid)}</b> : <span className="muted">산정불가</span> },
-    { id: 'col.discount', label: '시세대비', r: true, sort: (a) => a.discount == null ? -9 : a.discount, cell: (a) => a.discount == null ? '—' : a.discount < 0 ? <span className="up">+{pct(-a.discount)}</span> : <span className={a.discount >= 0.1 ? 'down strong' : ''}>−{pct(a.discount)}</span> },
+    { id: 'col.discount', label: '시세대비', r: true, sort: (a) => a.discount == null ? -9 : a.discount, cell: (a) => a.discount == null ? <span className="muted">없음</span> : a.discount < 0 ? <span className="up">+{pct(-a.discount)}</span> : <span>−{pct(a.discount)}</span> },
     { id: 'col.maxbid', label: '고객 최대입찰', r: true, sort: (a) => a.maxBid || 0, cell: (a) => client ? (a.maxBid ? won(a.maxBid) : <span className="up">불가</span>) : <span className="muted small">고객 미선택</span> },
-    { id: 'col.dday', label: '매각기일', sort: (a) => a.p.saleDate, cell: (a) => <>{dateLabel(a.p.saleDate)}<div className="small muted">{dday(a.p.saleDate, d.today)}</div></> },
-    { id: 'col.score', label: '점수', r: true, sort: (a) => (a.score ? a.score.total : -1), cell: (a) => a.score ? <b>{a.score.total}</b> : '—' },
+    { id: 'col.dday', label: '매각기일', sort: (a) => a.p.saleDate, cell: (a) => <>{dateLabel(a.p.saleDate)}<div className="small"><DDay date={a.p.saleDate} today={d.today} /></div></> },
+    { id: 'col.score', label: '점수', r: true, sort: (a) => (a.score ? a.score.total : -1), cell: (a) => a.score ? <b>{a.score.total}</b> : <span className="muted">없음</span> },
     { id: 'col.rights', label: '특수권리', cell: (a) => a.p.rights.length ? <RightTags p={a.p} cfg={cfg} /> : <span className="muted small">없음</span> },
   ] as Col[]).filter((c) => isOn(c.id));
 
@@ -162,7 +162,7 @@ export default function PropertyList() {
           </label>
           <label className="check">
             <input type="checkbox" checked={S.budgetOnly} disabled={!client} onChange={(e) => set({ budgetOnly: e.target.checked })} /> 고객 예산 안의 물건만{' '}
-            {client ? <span className="muted">({client.name})</span> : <span className="muted small">— 상단에서 고객 선택</span>}
+            {client ? <span className="muted">({client.name})</span> : <span className="muted small">(상단에서 고객 선택)</span>}
           </label>
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn btn-outline btn-sm" onClick={() => set(LIST_FILTER_RESET)}>필터 초기화</button>

@@ -11,13 +11,13 @@ export const SCORE_PARTS = [
   { key: 'riskPts', label: '리스크', full: '리스크', max: 20, color: 'var(--s3)' },
 ] as const;
 
-export default function ScoreMeter({ s }: { s: Score }) {
+export default function ScoreMeter({ s, full }: { s: Score; full?: boolean }) {
   return (
     <div className="meter" role="img" aria-label={SCORE_PARTS.map((x) => `${x.full} ${s[x.key]}/${x.max}`).join(', ')}>
       {SCORE_PARTS.map((x) => (
         <div key={x.key} title={`${x.full} ${s[x.key]} / ${x.max}`}>
           <div className="slot"><i style={{ width: `${Math.min(100, (s[x.key] / x.max) * 100)}%`, background: x.color }} /></div>
-          <div className="lab"><b>{s[x.key]}</b>/{x.max}<span className="lab-name"> {x.label}</span></div>
+          <div className="lab"><b>{s[x.key]}</b>/{x.max}<span className="lab-name"> {full ? x.full : x.label}</span></div>
         </div>
       ))}
     </div>

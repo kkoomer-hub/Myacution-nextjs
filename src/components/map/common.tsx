@@ -10,8 +10,8 @@ export function MapStatus({ status, height }: { status: KakaoState['status']; he
   if (status === 'ready') return null;
   const msg = {
     loading: '지도를 불러오는 중…',
-    nokey: '지도 키(NEXT_PUBLIC_KAKAO_MAP_KEY)가 설정되지 않았습니다 — 개발: 프로젝트 맨 위 .env.local / 배포: Vercel 프로젝트의 Environment Variables 에 넣고 다시 배포하세요.',
-    error: '지도를 불러오지 못했습니다 — 인터넷 연결과, 카카오 콘솔의 JavaScript SDK 도메인에 지금 주소가 등록되어 있는지 확인하세요.',
+    nokey: '지도 키(NEXT_PUBLIC_KAKAO_MAP_KEY)가 설정되지 않았습니다. 개발: 프로젝트 맨 위 .env.local / 배포: Vercel 프로젝트의 Environment Variables 에 넣고 다시 배포하세요.',
+    error: '지도를 불러오지 못했습니다. 인터넷 연결과, 카카오 콘솔의 JavaScript SDK 도메인에 지금 주소가 등록되어 있는지 확인하세요.',
   }[status];
   return <div className={`map-status ${status === 'loading' ? '' : 'warn'}`} style={height ? { height } : undefined}>{msg}</div>;
 }

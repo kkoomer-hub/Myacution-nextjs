@@ -19,8 +19,28 @@ export const hasKakaoKey = KEY.length > 0;
 
 let pending: Promise<Kakao> | null = null;
 
+/**
+ * 카카오 로드뷰 SDK는 사진 조각 하나를 못 받으면 console.error('image loading error')를 남긴다.
+ * 로드뷰를 빨리 옮기거나 닫을 때 흔히 생기고 화면엔 영향이 없지만,
+ * 개발 모드에서는 Next.js가 모든 console.error를 빨간 오류 창으로 띄운다.
+ * 그 한 문구만 걸러 내고 나머지 오류는 그대로 둔다.
+ */
+let quieted = false;
+function quietRoadviewImageErrors() {
+  if (quieted) return;
+  quieted = true;
+  const orig = console.error;
+  console.error = (...args: unknown[]) => {
+    const first = args[0];
+    const msg = first instanceof Error ? first.message : String(first);
+    if (msg.trim() === 'image loading error') return;
+    orig.apply(console, args);
+  };
+}
+
 export function loadKakaoMaps(): Promise<Kakao> {
   if (!hasKakaoKey) return Promise.reject(new Error('NEXT_PUBLIC_KAKAO_MAP_KEY 없음'));
+  quietRoadviewImageErrors();
   if (pending) return pending;
   pending = new Promise<Kakao>((resolve, reject) => {
     if (window.kakao?.maps?.LatLng) { resolve(window.kakao); return; }

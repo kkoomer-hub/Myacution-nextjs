@@ -120,7 +120,7 @@ function ClientDetail({ c }: { c: Client }) {
         </div>
         {!c.residence && (
           <div className="notice warn" style={{ marginTop: 10 }}>
-            실거주 불가 — 경락잔금대출은 6개월 내 전입 조건이라 사용할 수 없습니다. 대출 한도를 0으로 보고 판단하세요.
+            실거주 불가: 경락잔금대출은 6개월 내 전입 조건이라 사용할 수 없습니다. 대출 한도를 0으로 보고 판단하세요.
           </div>
         )}
       </div>
@@ -132,10 +132,10 @@ function ClientDetail({ c }: { c: Client }) {
             <tbody>{matched.map((a) => (
               <tr key={a.p.id} className="clickable" onClick={() => router.push(`/detail/${encodeURIComponent(a.p.id)}`)}>
                 <td><VerdictBadge v={a.verdict} /></td>
-                <td><b>{a.p.complex}</b> <span className="small muted">{a.p.gu} · {a.p.status}</span></td>
+                <td><b className="ink">{a.p.complex}</b> <span className="small muted">{a.p.gu} · {a.p.status}</span></td>
                 <td className="r">{won(a.est.ok ? a.est.plans[0].bid : null)}</td>
                 <td className="r strong">{won(a.maxBid)}</td>
-                <td className="r">{a.score ? a.score.total : '—'}</td>
+                <td className="r">{a.score ? a.score.total : <span className="muted">없음</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>

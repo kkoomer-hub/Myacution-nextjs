@@ -25,7 +25,7 @@ export default function BidRangeChart({ e, minPrice, market, breakEven, bid, bid
   const loss = breakEven != null && bid > breakEven;
   const pts: Pt[] = [
     ...e.plans.map((pl, i) => ({ x: pl.bid, y: i, name: pl.label, prob: pl.prob, kind: 'plan' as const, note: pl.note })),
-    { x: bid, y: 3, name: '내 입찰가', prob: bidProb, kind: 'bid', note: loss ? '수익한계 초과 — 시세보다 비싸게 사는 셈' : '' },
+    { x: bid, y: 3, name: '내 입찰가', prob: bidProb, kind: 'bid', note: loss ? '수익한계 초과: 시세보다 비싸게 사는 셈' : '' },
   ];
   const rowNames = [...e.plans.map((p) => p.label), '내 입찰가'];
 

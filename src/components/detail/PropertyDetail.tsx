@@ -8,15 +8,17 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
 import { costs, daysBefore, prob } from '@/lib/engine/estimate';
 import { limit } from '@/lib/engine/loan';
-import { analyze } from '@/lib/engine/screen';
-import { dateLabel, dday, pct, pyeong, won, wonFull } from '@/lib/format';
+import { analyze, VERDICT } from '@/lib/engine/screen';
+import { dateLabel, pct, pyeong, won, wonFull } from '@/lib/format';
 import { actions, useActiveClient, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Analysis, Config, EstimateOk, Gate } from '@/lib/types';
 import BidRangeChart from '../charts/BidRangeChart';
 import CompsChart from '../charts/CompsChart';
 import TradeChart from '../charts/TradeChart';
 import LocationCard from '../map/LocationCard';
-import { CommitInput, RightTags, StarButton, VerdictBadge } from '../ui';
+import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, tidy } from '../ui';
+import ScoreMeter from '../charts/ScoreMeter';
+import { CircleCheck, CircleDashed, CircleHelp, CircleX, TriangleAlert } from 'lucide-react';
 
 export default function PropertyDetail({ id }: { id: string }) {
   const d = useApp();
@@ -45,12 +47,12 @@ function DetailBody({ a }: { a: Analysis }) {
     <div key="head" className="card">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
-          <div className="row">
+          <div className="meta-line">
             <VerdictBadge v={a.verdict} />
-            <span className="num muted">{p.court} {p.caseNo}</span>
-            <span className="tag">{p.kind}</span>
-            <span className="tag tag-warn">{p.status}</span>
-            <RightTags p={p} cfg={cfg} />
+            <span className="num">{p.court} {p.caseNo}</span>
+            <span>{p.kind}</span>
+            <span>{p.status}</span>
+            {p.rights.length > 0 && <span>특수권리 <RightTags p={p} cfg={cfg} /></span>}
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>{p.complex}</div>
           <div className="muted">{p.address} · 전용 {p.areaM2}㎡ ({pyeong(p.areaM2)}평)</div>
@@ -66,22 +68,15 @@ function DetailBody({ a }: { a: Analysis }) {
         <div><div className="small muted">최저가 ({Math.round(p.minPrice / p.appraisal * 100)}%)</div><div className="strong num">{won(p.minPrice)}</div></div>
         <div><div className="small muted">시세 ({a.mkt.source})</div><div className="strong num">{won(a.mkt.value)}</div></div>
         <div><div className="small muted">감정가÷시세</div><div className="strong num">{pct(a.am)}</div></div>
-        <div><div className="small muted">매각기일</div><div className="strong num">{dateLabel(p.saleDate)} <span className="tag tag-blue">{dday(p.saleDate, d.today)}</span></div></div>
-        <div><div className="small muted">점수</div><div className="strong num">{a.score ? `${a.score.total} / 100` : '—'}</div></div>
+        <div><div className="small muted">매각기일</div><div className="strong num">{dateLabel(p.saleDate)} <DDay date={p.saleDate} today={d.today} /></div></div>
+        <div><div className="small muted">점수</div><div className="strong num">{a.score ? `${a.score.total} / 100` : <span className="muted">없음</span>}</div></div>
       </div>
     </div>,
   );
 
   /* 3단 게이트 */
   if (isOn('det.gates')) {
-    sec.push(<div key="gates" className="grid grid-3">{a.gates.map((g, i) => <GateCard key={g.name} g={g} i={i} malso={p.malso} />)}</div>);
-    if (a.score) {
-      sec.push(
-        <div key="score" className="notice">
-          점수 {a.score.total} = 가격 메리트 {a.score.meritPts}/40 (시세 대비 {pct(a.score.merit)} 여유) + 환금성 {a.score.liqPts}/40 + 리스크 {a.score.riskPts}/20
-        </div>,
-      );
-    }
+    sec.push(<VerdictPanel key="gates" a={a} />);
   }
 
   /* 위치·로드뷰 (카카오맵) */
@@ -96,7 +91,7 @@ function DetailBody({ a }: { a: Analysis }) {
     if (!a.est.ok) {
       two.push(
         <div key="est" className="card"><h2>예상 낙찰가</h2>
-          <div className="notice warn">산정 불가 — {a.est.reason}</div>
+          <div className="notice warn">산정 불가: {tidy(a.est.reason)}</div>
           <p className="small muted">표본이 부족할 때는 숫자를 억지로 내지 않습니다. 인근 사례를 직접 수집해 판단하세요.</p>
         </div>,
       );
@@ -121,17 +116,17 @@ function DetailBody({ a }: { a: Analysis }) {
       two.push(
         <div key="funds" className="card"><h2>자금·대출 한도 <span className="sub">{client.name} · 입찰가 {won(bid)} 기준</span></h2>
           {ln.manual ? (
-            <div className="notice warn">{ln.binding}: {won(ln.value)}</div>
+            <div className="notice warn">{tidy(ln.binding)}: {won(ln.value)}</div>
           ) : (
             <>
               <div className="small muted" style={{ marginBottom: 6 }}>
-                {ln.regulated ? '토지거래허가구역' : '비규제지역'} · {HOUSE_STATUS[ln.status]}{ln.statusNote ? ` (${ln.statusNote})` : ''}
+                {ln.regulated ? '토지거래허가구역' : '비규제지역'} · {HOUSE_STATUS[ln.status]}{ln.statusNote ? ` (${tidy(ln.statusNote)})` : ''}
               </div>
               <table className="data"><tbody>
                 {ln.rows.map((r) => (
                   <tr key={r.key}>
                     <td>{r.label}</td>
-                    <td className={`r ${r.key === ln.bindingKey ? 'strong down' : ''}`}>{won(r.value)}{r.key === ln.bindingKey ? ' ◀ 적용' : ''}</td>
+                    <td className={`r ${r.key === ln.bindingKey ? 'strong down' : ''}`}>{won(r.value)}{r.key === ln.bindingKey ? ' (적용 한도)' : ''}</td>
                   </tr>
                 ))}
               </tbody></table>
@@ -146,10 +141,8 @@ function DetailBody({ a }: { a: Analysis }) {
             <dt>고객 최대 입찰가</dt><dd className="strong">{a.maxBid ? wonFull(a.maxBid) : <span className="up">자금 부족</span>}</dd>
           </dl>
           <div className="row" style={{ marginTop: 10 }}>
-            {ok
-              ? <span className="badge badge-pass"><span className="dot" />자금 가능</span>
-              : <span className="badge badge-exclude"><span className="dot" />자금 부족</span>}
-            <span className="tag">대출기준 {cfg.loan.basisDate} · 최신 기준 확인 필요</span><span className="tag">6개월 내 전입 필수</span>
+            {ok ? <StatusMark kind="pass">자금 충분</StatusMark> : <StatusMark kind="exclude">자금 부족</StatusMark>}
+            <span className="small muted">대출기준 {cfg.loan.basisDate} · 최신 기준 확인 필요 · 6개월 내 전입 필수</span>
           </div>
         </div>,
       );
@@ -180,8 +173,8 @@ function DetailBody({ a }: { a: Analysis }) {
             {p.households ? ` · 동일평형 세대수 ${p.households.toLocaleString()} · 연 회전율 ${pct(m.n12 / p.households)}` : ''}
           </div>
         ) : m.source === '수동입력'
-          ? <div className="notice warn">실거래 데이터 없음 — 수동 입력 시세를 사용 중입니다</div>
-          : <div className="notice warn">12개월 실거래 0건 — 시세 검증 불가</div>}
+          ? <div className="notice warn">실거래 데이터가 없어 수동 입력 시세를 사용 중입니다</div>
+          : <div className="notice warn">12개월 실거래 0건: 시세 검증 불가</div>}
         <TradeChart trades={p.trades} mkt={m} saleDate={p.saleDate} appraisal={p.appraisal} stableBid={a.est.ok ? a.est.plans[0].bid : null} />
         {p.trades.length > 0 && (
           <details className="table-toggle">
@@ -228,23 +221,61 @@ function DetailBody({ a }: { a: Analysis }) {
   return <div className="stack">{sec}</div>;
 }
 
-function GateCard({ g, i, malso }: { g: Gate; i: number; malso: string }) {
-  const items = [
-    ...g.reasons.map((r) => <li key={'r' + r} className="up">{r}</li>),
-    ...g.checks.map((r) => <li key={'c' + r}>확인: {r}</li>),
-    ...g.cautions.map((r) => <li key={'w' + r} style={{ color: 'var(--warn)' }}>주의: {r}</li>),
-  ];
-  let body: ReactNode = items.length ? <ul>{items}</ul> : <div className="small muted">걸리는 항목 없음</div>;
-  if (g.skipped) body = <div className="small muted">고객 미선택 — 상단에서 고객을 고르면 판정합니다</div>;
+/** 판정 패널 · 권리·가격·자금을 한 줄씩. 사유가 있을 때만 줄이 길어진다. 전체 판정은 셋 중 가장 낮은 결과 */
+function VerdictPanel({ a }: { a: Analysis }) {
+  const sc = a.score;
   return (
-    <div className={`card gate v-${g.skipped ? 'check' : g.verdict}`}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <b>게이트 {i + 1} · {g.name}</b>
-        {g.skipped ? <span className="badge badge-check">생략</span> : <VerdictBadge v={g.verdict} />}
+    <section className="card verdict-panel" aria-labelledby="vp-title">
+      <div className="vp-head">
+        <h2 id="vp-title">판정</h2>
+        <VerdictIcon v={a.verdict} big />
+        <span className="vp-note">세 단계 중 가장 낮은 결과</span>
       </div>
-      {body}
-      {i === 0 && <div className="small muted" style={{ marginTop: 6 }}>말소기준권리: {malso}</div>}
-    </div>
+      <ol className="vp-rows">
+        {a.gates.map((g, i) => <GateRow key={g.name} g={g} i={i} malso={a.p.malso} />)}
+      </ol>
+      {sc ? (
+        <div className="vp-score">
+          <div className="total"><span className="label">점수</span><b className="num">{sc.total}</b><span className="of">/100</span></div>
+          <div className="parts"><ScoreMeter s={sc} full /></div>
+          <div className="margin"><span className="label">시세 대비 여유</span><b className="num">{pct(sc.merit)}</b></div>
+        </div>
+      ) : (
+        <div className="vp-score none">점수 없음 <span>통과·주의 물건만 점수를 매깁니다</span></div>
+      )}
+    </section>
+  );
+}
+
+const V_ICON = { pass: CircleCheck, caution: TriangleAlert, check: CircleHelp, exclude: CircleX } as const;
+
+/** 판정 아이콘 + 글자 (색만으로 구분하지 않도록 모양·글자를 함께 쓴다) */
+function VerdictIcon({ v, skipped, big }: { v: Gate['verdict']; skipped?: boolean; big?: boolean }) {
+  const Icon = skipped ? CircleDashed : V_ICON[v];
+  return (
+    <span className={`vi vi-${skipped ? 'skip' : v} ${big ? 'big' : ''}`}>
+      <Icon className="icon" size="1.15em" aria-hidden="true" />{skipped ? '생략' : VERDICT[v].label}
+    </span>
+  );
+}
+
+function GateRow({ g, i, malso }: { g: Gate; i: number; malso: string }) {
+  const items = [
+    ...g.reasons.map((r) => <li key={'r' + r} className="up">{tidy(r)}</li>),
+    ...g.checks.map((r) => <li key={'c' + r}>확인: {tidy(r)}</li>),
+    ...g.cautions.map((r) => <li key={'w' + r} className="warn-text">주의: {tidy(r)}</li>),
+  ];
+  return (
+    <li className={`vp-row r-${g.skipped ? 'skip' : g.verdict}`}>
+      <span className="step"><span className="n">{i + 1}</span>{g.name}</span>
+      <VerdictIcon v={g.verdict} skipped={g.skipped} />
+      <div className="detail">
+        {g.skipped
+          ? <span className="muted">고객을 고르면 판정합니다</span>
+          : items.length ? <ul>{items}</ul> : <span className="muted">해당 없음</span>}
+        {i === 0 && <span className="malso">말소기준권리 {malso}</span>}
+      </div>
+    </li>
   );
 }
 
@@ -264,21 +295,34 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
 
   return (
     <div className="card"><h2>예상 낙찰가 3안 <span className="sub">모델 v3 · 표본 {e.sample}건</span></h2>
-      <div className="plans">{e.plans.map((pl) => (
-        <div key={pl.key} className={`plan ${pl.key}`}>
-          <div className="name">{pl.label}</div>
-          <div className="bid">{wonFull(pl.bid)}</div>
-          <div className="meta">감정가 대비 {pct(pl.bid / p.appraisal)} · 낙찰확률 {pct(pl.prob, 0)}</div>
-          <div className="meta">{pl.note}{pl.clamped ? ' · 최저가로 상향' : ''}</div>
-          <button className="btn btn-sm btn-ghost" style={{ marginTop: 6, paddingLeft: 0 }} onClick={() => actions.setBid(p.id, pl.bid)}>이 금액으로 계산 →</button>
-        </div>
-      ))}</div>
+      <div className="table-wrap">
+        <table className="data plans-table">
+          <thead><tr><th>안</th><th className="r">입찰가</th><th className="r">감정가 대비</th><th className="r">낙찰확률</th><th>근거</th><th><span className="sr-only">적용</span></th></tr></thead>
+          <tbody>{e.plans.map((pl) => {
+            const cur = pl.bid === bid;
+            return (
+              <tr key={pl.key} className={cur ? 'current' : ''}>
+                <td className="strong">{pl.label}</td>
+                <td className="r strong">{won(pl.bid)}</td>
+                <td className="r">{pct(pl.bid / p.appraisal)}</td>
+                <td className="r">{pct(pl.prob, 0)}</td>
+                <td className="basis">{tidy(pl.note)}{pl.clamped ? ' · 최저가로 상향' : ''}</td>
+                <td className="r">
+                  {cur
+                    ? <span className="applied">적용 중</span>
+                    : <button className="btn btn-sm btn-outline" onClick={() => actions.setBid(p.id, pl.bid)} aria-label={`${pl.label} ${won(pl.bid)} 적용`}>적용</button>}
+                </td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
       <BidRangeChart e={e} minPrice={p.minPrice} market={a.mkt.value} breakEven={a.breakEven} bid={shown} bidProb={prob(shown, e.pred, cfg)} />
       <dl className="kv small" style={{ marginTop: 14 }}>
         <dt>68% 예측구간</dt><dd>{won(e.interval[0])} ~ {won(e.interval[1])}</dd>
         <dt>수익성 한계선</dt><dd>{won(a.breakEven)} <span className="muted">(입찰가+부대비용 = 시세)</span></dd>
-        <dt>적용 낙찰가율</dt><dd>{pct(e.r, 2)} <span className="muted">(앵커 {pct(e.anchorRate, 2)} → 축소추정)</span></dd>
-        <dt>표본 경로</dt><dd>{e.path.join(' → ')}</dd>
+        <dt>적용 낙찰가율</dt><dd>{pct(e.r, 2)} <span className="muted">(앵커 {pct(e.anchorRate, 2)}에서 축소추정)</span></dd>
+        <dt>표본 경로</dt><dd>{e.path.join(', ')}</dd>
         <dt>감정가÷시세 보정</dt><dd>{e.corr == null ? <span className="muted">꺼짐 (지역 재적합 전)</span> : `ê = ${e.corr.toFixed(3)}`}</dd>
       </dl>
       <hr className="hr" />
@@ -290,7 +334,7 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
           onDraft={(raw) => setDraft(+raw || 0)}
           onCommit={commit}
         />
-        <span className="num">→ 낙찰확률 <b>{pct(prob(shown, e.pred, cfg), 0)}</b></span>
+        <span className="num">낙찰확률 <b>{pct(prob(shown, e.pred, cfg), 0)}</b></span>
         <span className="small muted">{won(shown)}</span>
       </div>
       <p className="small muted" style={{ marginBottom: 0 }}>과거 사례 기반 추정이며 최종 입찰가는 고객이 결정합니다. 응찰자수 등 사후 변수는 쓰지 않습니다.</p>

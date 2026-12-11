@@ -11,11 +11,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES } from '@/lib/config';
 import { GEO_IS_APPROXIMATE, PROPERTY_GEO } from '@/lib/data/geo';
 import { VERDICT } from '@/lib/engine/screen';
-import { dateLabel, dday, won } from '@/lib/format';
+import { dateLabel, won } from '@/lib/format';
 import type { Kakao } from '@/lib/kakao';
 import { useAnalyses, useApp } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
-import { Chip, VerdictBadge } from '../ui';
+import { Chip, DDay, VerdictBadge } from '../ui';
 import { MapStatus, makePin } from './common';
 import { linkRoadview, type RoadviewLink } from './roadview';
 import { useKakao } from './useKakao';
@@ -205,7 +205,7 @@ export default function MapSearch() {
                 </span>
                 <span className="r small">
                   <b>{won(a.p.minPrice)}</b>
-                  <span className="muted" style={{ display: 'block' }}>{dday(a.p.saleDate, d.today)}</span>
+                  <span style={{ display: 'block' }}><DDay date={a.p.saleDate} today={d.today} /></span>
                 </span>
               </button>
             </li>
@@ -226,16 +226,16 @@ export default function MapSearch() {
             {full ? <Minimize2 className="icon" size="1em" aria-hidden="true" /> : <Maximize2 className="icon" size="1em" aria-hidden="true" />}
           </button>
         </div>
-        {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다 — 파란 길 위를 눌러 보세요</div>}
+        {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다. 파란 길 위를 눌러 보세요</div>}
         {rvOpen && <div className="map-hint small"><span className="rv-legend" aria-hidden="true" /> 로드뷰 보는 위치·방향 · 아이콘을 끌거나 파란 길을 눌러 이동</div>}
 
         {selected && (
           <div className="map-info card">
             <button type="button" className="icon-btn map-info-close" aria-label="닫기" onClick={() => setSel(null)}><X className="icon" size="1em" aria-hidden="true" /></button>
-            <div className="row" style={{ gap: 6 }}>
+            <div className="meta-line">
               <VerdictBadge v={selected.verdict} />
-              <span className="tag">{selected.p.kind}</span>
-              <span className="tag tag-warn">{selected.p.status}</span>
+              <span>{selected.p.kind}</span>
+              <span>{selected.p.status}</span>
             </div>
             <div className="strong" style={{ fontSize: 16, marginTop: 6 }}>{selected.p.complex}</div>
             <div className="small muted">{selected.p.address}</div>
@@ -243,7 +243,7 @@ export default function MapSearch() {
               <dt>감정가</dt><dd>{won(selected.p.appraisal)}</dd>
               <dt>최저가</dt><dd className="strong">{won(selected.p.minPrice)} <span className="muted">({Math.round(selected.p.minPrice / selected.p.appraisal * 100)}%)</span></dd>
               <dt>예상낙찰(안정)</dt><dd>{selected.est.ok ? won(selected.est.plans[0].bid) : <span className="muted">산정불가</span>}</dd>
-              <dt>매각기일</dt><dd>{dateLabel(selected.p.saleDate)} <span className="tag tag-blue">{dday(selected.p.saleDate, d.today)}</span></dd>
+              <dt>매각기일</dt><dd>{dateLabel(selected.p.saleDate)} <DDay date={selected.p.saleDate} today={d.today} /></dd>
             </dl>
             <div className="row" style={{ marginTop: 10 }}>
               <Link className="btn btn-sm" href={`/detail/${encodeURIComponent(selected.p.id)}`}>분석 보기</Link>
@@ -257,7 +257,7 @@ export default function MapSearch() {
       {rvOpen && (
         <section className="map-rv">
           <div ref={rvBox} className="map-box" />
-          {rvState !== 'ok' && <div className="map-status">{rvState === 'loading' ? '로드뷰를 찾는 중…' : '근처에 로드뷰가 없습니다 — 지도에서 파란 길을 눌러 보세요'}</div>}
+          {rvState !== 'ok' && <div className="map-status">{rvState === 'loading' ? '로드뷰를 찾는 중…' : '근처에 로드뷰가 없습니다. 지도에서 파란 길을 눌러 보세요'}</div>}
           <div className="map-rv-tools">
             <button type="button" className="btn btn-sm btn-outline" aria-label="왼쪽으로 돌기" title="왼쪽으로 45° 돌기" disabled={rvState !== 'ok'} onClick={() => link.current?.rotate(-45)}><RotateCcw className="icon" size="1em" aria-hidden="true" /></button>
             <button type="button" className="btn btn-sm btn-outline" aria-label="오른쪽으로 돌기" title="오른쪽으로 45° 돌기" disabled={rvState !== 'ok'} onClick={() => link.current?.rotate(45)}><RotateCw className="icon" size="1em" aria-hidden="true" /></button>

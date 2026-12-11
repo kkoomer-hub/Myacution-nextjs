@@ -23,6 +23,7 @@ NEXT_PUBLIC_KAKAO_MAP_KEY=카카오_JavaScript_키
 - 키는 [카카오디벨로퍼스](https://developers.kakao.com/console/app) → 앱 → **[카카오맵] > [사용 설정]을 ON** → **[앱] > [플랫폼 키] > JavaScript 키 클릭 → [JavaScript SDK 도메인]**에 사이트 주소를 등록해야 동작한다. 개발용은 `http://localhost:3000`, 배포하면 배포 주소도 추가한다.
 - 키가 없거나 도메인이 등록되지 않으면 지도 자리에 안내문만 나오고 나머지 화면은 그대로 쓴다.
 - 키는 빌드 때 코드에 들어간다. 키를 바꾸면 개발 서버를 다시 켜거나 다시 빌드한다.
+- **배포(Vercel)**: `.env.local`은 git에 올라가지 않으므로 Vercel 프로젝트 → Settings → Environment Variables 에 같은 이름(`NEXT_PUBLIC_KAKAO_MAP_KEY`)으로 넣고 다시 배포한다. 카카오 콘솔의 JavaScript SDK 도메인에 `https://myacution-nextjs.vercel.app` 도 등록한다.
 
 > 예전처럼 `index.html`을 더블클릭해서는 열리지 않는다. 개발 중에는 `npm run dev`, 배포본은 아래처럼 `out/` 폴더를 웹서버로 연다.
 

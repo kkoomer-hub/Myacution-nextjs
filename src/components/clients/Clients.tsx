@@ -12,7 +12,7 @@ import { analyze, VERDICT } from '@/lib/engine/screen';
 import { won } from '@/lib/format';
 import { actions, useActiveClient, useApp } from '@/lib/state/AppStateProvider';
 import type { Cat, Client, HouseStatus } from '@/lib/types';
-import { Chip, CommitInput, VerdictBadge } from '../ui';
+import { Chip, CommitInput, Select, VerdictBadge } from '../ui';
 
 const href = (id: string) => `/clients?id=${encodeURIComponent(id)}`;
 
@@ -85,9 +85,10 @@ function ClientDetail({ c }: { c: Client }) {
           </div>
           <div className="field">
             <label htmlFor="c-houseStatus">주택 보유 구분</label>
-            <select id="c-houseStatus" value={c.houseStatus} onChange={(e) => save({ houseStatus: e.target.value as HouseStatus })}>
-              {Object.entries(HOUSE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            <Select
+              id="c-houseStatus" value={c.houseStatus} onChange={(v) => save({ houseStatus: v as HouseStatus })}
+              options={Object.entries(HOUSE_STATUS).map(([k, v]) => ({ value: k, label: v }))}
+            />
           </div>
           <NumField c={c} k="income" label="본인 연소득" />
           <NumField c={c} k="coupleIncome" label="부부합산 연소득" />

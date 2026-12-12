@@ -2,11 +2,12 @@
 /* =========================================================
    Settings — 모듈 켜기·끄기, 판정 기준, 대출·모델 파라미터, 테마
    ========================================================= */
+import Link from 'next/link';
 import { MODULES, isOn } from '@/lib/modules';
 import { actions, useApp } from '@/lib/state/AppStateProvider';
 import type { ConfigSection } from '@/lib/state/config-merge';
 import type { RightClass, Theme } from '@/lib/types';
-import { CommitInput } from '../ui';
+import { CommitInput, Select } from '../ui';
 
 const RIGHT_OPTIONS: [RightClass, string][] = [['exclude', '즉시 배제'], ['caution', '주의'], ['ignore', '무시']];
 const THEMES: [Theme, string][] = [['system', '시스템 설정 따름'], ['light', '라이트'], ['dark', '다크']];
@@ -59,9 +60,10 @@ export default function Settings() {
               <tr key={r}>
                 <td>{r}</td>
                 <td>
-                  <select aria-label={`${r} 분류`} value={cfg.rights[r]} onChange={(e) => actions.setCfg('rights', { [r]: e.target.value })}>
-                    {RIGHT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
+                  <Select
+                    ariaLabel={`${r} 분류`} value={cfg.rights[r]} onChange={(v) => actions.setCfg('rights', { [r]: v })}
+                    options={RIGHT_OPTIONS.map(([v, l]) => ({ value: v, label: l }))}
+                  />
                 </td>
               </tr>
             ))}
@@ -113,12 +115,14 @@ export default function Settings() {
       <div className="card"><h2>화면</h2>
         <div className="row">
           <label htmlFor="s-theme">테마</label>
-          <select id="s-theme" style={{ maxWidth: 200 }} value={d.theme} onChange={(e) => actions.setTheme(e.target.value as Theme)}>
-            {THEMES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          <Select
+            id="s-theme" style={{ maxWidth: 200 }} value={d.theme} onChange={(v) => actions.setTheme(v as Theme)}
+            options={THEMES.map(([v, l]) => ({ value: v, label: l }))}
+          />
           <span style={{ flex: 1 }} />
           <button className="btn btn-outline btn-sm" onClick={reset}>판정 기준·모듈 초기화</button>
         </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>화면에 쓰는 색·글자·부품은 <Link href="/design">디자인 시스템</Link>에서 볼 수 있습니다.</p>
       </div>
     </div>
   );

@@ -1,17 +1,31 @@
 'use client';
 /* =========================================================
-   공통 UI 조각 · 판정 표식 · 태그 · 권리 표기 · D-day · 관심 별 · 칩 · 확정 입력
+   공통 UI 조각 (디자인 시스템 부품 · 규칙은 DESIGN.md) · 판정 표식 · 권리 표기 · D-day · 관심 별 · 칩 · 확정 입력
    ========================================================= */
-import { Star } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleHelp, CircleX, Star, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { VERDICT } from '@/lib/engine/screen';
 import { dday } from '@/lib/format';
 import { actions, useApp } from '@/lib/state/AppStateProvider';
 import type { Config, Property, Verdict } from '@/lib/types';
 
+export { Select, type SelectOption } from './Select';
+
 /** 판정 표식 · 8px 사각 + 굵은 글자 (색만으로 구분하지 않도록 글자를 항상 함께 쓴다) */
 export function VerdictBadge({ v }: { v: Verdict }) {
   return <span className={`st st-${v}`}>{VERDICT[v].label}</span>;
+}
+
+const V_ICON = { pass: CircleCheck, caution: TriangleAlert, check: CircleHelp, exclude: CircleX } as const;
+
+/** 판정 아이콘 + 글자 · 판정 패널처럼 결과를 크게 보여 줄 때 (색만으로 구분하지 않도록 모양·글자를 함께 쓴다) */
+export function VerdictIcon({ v, skipped, big }: { v: Verdict; skipped?: boolean; big?: boolean }) {
+  const Icon = skipped ? CircleDashed : V_ICON[v];
+  return (
+    <span className={`vi vi-${skipped ? 'skip' : v} ${big ? 'big' : ''}`}>
+      <Icon className="icon" size="1.15em" aria-hidden="true" />{skipped ? '생략' : VERDICT[v].label}
+    </span>
+  );
 }
 
 /** 상태 표식 (판정 외: 자금 충분·생략 등). skip이면 속이 빈 사각 */
@@ -26,10 +40,6 @@ export const tidy = (s: string): string => s.replace(/\s*—\s*/g, ': ').replace
 export function DDay({ date, today }: { date: string; today: Date }) {
   const n = Math.round((new Date(date + 'T00:00:00').getTime() - today.getTime()) / 86400000);
   return <span className={`dday num ${n >= 0 && n <= 3 ? 'soon' : ''}`}>{dday(date, today)}</span>;
-}
-
-export function Tag({ children, kind = '' }: { children: ReactNode; kind?: string }) {
-  return <span className={`tag ${kind}`}>{children}</span>;
 }
 
 /** 특수권리 · 테두리 없이 글자색만 (배제 항목은 빨강, 나머지는 주의 색) */

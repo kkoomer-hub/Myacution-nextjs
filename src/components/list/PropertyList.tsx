@@ -13,7 +13,7 @@ import { actions, useActiveClient, useAnalyses, useApp, useModule } from '@/lib/
 import { LIST_FILTER_RESET, type ListState } from '@/lib/state/app-store';
 import type { Analysis, Verdict } from '@/lib/types';
 import ListMap from '../map/ListMap';
-import { Chip, CommitInput, DDay, RightTags, StarButton, VerdictBadge } from '../ui';
+import { Chip, CommitInput, DDay, RightTags, Select, StarButton, VerdictBadge } from '../ui';
 
 interface Col {
   id: string;
@@ -107,10 +107,10 @@ export default function PropertyList() {
         <div className="filters">
           <div className="field">
             <label htmlFor="f-sido">지역</label>
-            <select id="f-sido" value={S.sido} onChange={(e) => set({ sido: e.target.value })}>
-              <option value="">전체</option>
-              {sidos.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            <Select
+              id="f-sido" value={S.sido} onChange={(v) => set({ sido: v })}
+              options={[{ value: '', label: '전체' }, ...sidos.map((s) => ({ value: s, label: s }))]}
+            />
           </div>
           <div className="field">
             <span className="label">감정가 (억)</span>
@@ -122,10 +122,10 @@ export default function PropertyList() {
           </div>
           <div className="field">
             <label htmlFor="f-stage">유찰 횟수</label>
-            <select id="f-stage" value={S.minStage} onChange={(e) => set({ minStage: e.target.value })}>
-              <option value="">전체</option>
-              {[0, 1, 2, 3].map((n) => <option key={n} value={String(n)}>{n === 0 ? '신건 포함 전체' : n + '회 이상'}</option>)}
-            </select>
+            <Select
+              id="f-stage" value={S.minStage} onChange={(v) => set({ minStage: v })}
+              options={[{ value: '', label: '전체' }, ...[0, 1, 2, 3].map((n) => ({ value: String(n), label: n === 0 ? '신건 포함 전체' : n + '회 이상' }))]}
+            />
           </div>
           <div className="field">
             <span className="label">매각기일</span>

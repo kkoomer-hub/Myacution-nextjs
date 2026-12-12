@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CONFIG } from '@/lib/config';
 import { PROPERTY_INDEX } from '@/lib/data/properties';
 import { actions, useAppOrNull } from '@/lib/state/AppStateProvider';
+import { Select } from './ui/Select';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: '대시보드', icon: LayoutDashboard },
@@ -25,6 +26,7 @@ export function titleFor(pathname: string): string {
   if (pathname === '/map') return '지도 검색';
   if (pathname === '/clients') return '고객 관리';
   if (pathname === '/settings') return '설정';
+  if (pathname === '/design') return '디자인 시스템';
   const m = pathname.match(/^\/detail\/([^/]+)$/);
   if (m) {
     const id = decodeURIComponent(m[1]);
@@ -39,6 +41,7 @@ export function titleFor(pathname: string): string {
 function isActive(href: string, pathname: string): boolean {
   if (href === '/') return pathname === '/';
   if (href === '/list') return pathname === '/list' || pathname.startsWith('/detail/');
+  if (href === '/settings') return pathname === '/settings' || pathname === '/design';
   return pathname === href;
 }
 
@@ -121,16 +124,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <h1 id="page-title">{titleFor(pathname)}</h1>
           <span className="spacer" />
           <label htmlFor="client-picker" className="small muted" style={{ whiteSpace: 'nowrap' }}>판정 고객</label>
-          <select
+          <Select
             id="client-picker"
-            style={{ maxWidth: 240 }}
             value={activeId}
             disabled={!data}
-            onChange={(e) => actions.setActiveClient(e.target.value)}
-          >
-            <option value="">고객 미선택 (자금 게이트 생략)</option>
-            {data?.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+            onChange={(v) => actions.setActiveClient(v)}
+            options={[{ value: '', label: '고객 미선택 (자금 게이트 생략)' }, ...(data?.clients ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+          />
           <span className="today">{todayLabel}</span>
         </header>
         <main className="view">

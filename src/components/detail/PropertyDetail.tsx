@@ -8,7 +8,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
 import { costs, daysBefore, prob } from '@/lib/engine/estimate';
 import { limit } from '@/lib/engine/loan';
-import { analyze, VERDICT } from '@/lib/engine/screen';
+import { analyze } from '@/lib/engine/screen';
 import { dateLabel, pct, pyeong, won, wonFull } from '@/lib/format';
 import { actions, useActiveClient, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Analysis, Config, EstimateOk, Gate } from '@/lib/types';
@@ -16,9 +16,8 @@ import BidRangeChart from '../charts/BidRangeChart';
 import CompsChart from '../charts/CompsChart';
 import TradeChart from '../charts/TradeChart';
 import LocationCard from '../map/LocationCard';
-import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, tidy } from '../ui';
+import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, VerdictIcon, tidy } from '../ui';
 import ScoreMeter from '../charts/ScoreMeter';
-import { CircleCheck, CircleDashed, CircleHelp, CircleX, TriangleAlert } from 'lucide-react';
 
 export default function PropertyDetail({ id }: { id: string }) {
   const d = useApp();
@@ -244,18 +243,6 @@ function VerdictPanel({ a }: { a: Analysis }) {
         <div className="vp-score none">점수 없음 <span>통과·주의 물건만 점수를 매깁니다</span></div>
       )}
     </section>
-  );
-}
-
-const V_ICON = { pass: CircleCheck, caution: TriangleAlert, check: CircleHelp, exclude: CircleX } as const;
-
-/** 판정 아이콘 + 글자 (색만으로 구분하지 않도록 모양·글자를 함께 쓴다) */
-function VerdictIcon({ v, skipped, big }: { v: Gate['verdict']; skipped?: boolean; big?: boolean }) {
-  const Icon = skipped ? CircleDashed : V_ICON[v];
-  return (
-    <span className={`vi vi-${skipped ? 'skip' : v} ${big ? 'big' : ''}`}>
-      <Icon className="icon" size="1.15em" aria-hidden="true" />{skipped ? '생략' : VERDICT[v].label}
-    </span>
   );
 }
 

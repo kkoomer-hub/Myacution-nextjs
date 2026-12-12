@@ -35,7 +35,7 @@ export default function MapSearch() {
   const [district, setDistrict] = useState(false);
   const [rvOpen, setRvOpen] = useState(false);
   const [rvState, setRvState] = useState<'loading' | 'ok' | 'none'>('loading');
-  const [roads, setRoads] = useState(true);
+  const [roads, setRoads] = useState(false); // 로드뷰 길(파란 선)은 기본으로 끈다
   const [miss, setMiss] = useState(false);
   const [full, setFull] = useState(false);
 
@@ -226,8 +226,8 @@ export default function MapSearch() {
             {full ? <Minimize2 className="icon" size="1em" aria-hidden="true" /> : <Maximize2 className="icon" size="1em" aria-hidden="true" />}
           </button>
         </div>
-        {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다. 파란 길 위를 눌러 보세요</div>}
-        {rvOpen && <div className="map-hint small"><span className="rv-legend" aria-hidden="true" /> 로드뷰 보는 위치·방향 · 아이콘을 끌거나 파란 길을 눌러 이동</div>}
+        {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다. &apos;로드뷰 길&apos;을 켜고 파란 길 위를 눌러 보세요</div>}
+        {rvOpen && <div className="map-hint small"><span className="rv-legend" aria-hidden="true" /> 로드뷰 보는 위치·방향 · 아이콘을 끌거나 지도를 눌러 이동</div>}
 
         {selected && (
           <div className="map-info card">
@@ -257,7 +257,7 @@ export default function MapSearch() {
       {rvOpen && (
         <section className="map-rv">
           <div ref={rvBox} className="map-box" />
-          {rvState !== 'ok' && <div className="map-status">{rvState === 'loading' ? '로드뷰를 찾는 중…' : '근처에 로드뷰가 없습니다. 지도에서 파란 길을 눌러 보세요'}</div>}
+          {rvState !== 'ok' && <div className="map-status">{rvState === 'loading' ? '로드뷰를 찾는 중…' : "근처에 로드뷰가 없습니다. '로드뷰 길'을 켜고 파란 길을 눌러 보세요"}</div>}
           <div className="map-rv-tools">
             <button type="button" className="btn btn-sm btn-outline" aria-label="왼쪽으로 돌기" title="왼쪽으로 45° 돌기" disabled={rvState !== 'ok'} onClick={() => link.current?.rotate(-45)}><RotateCcw className="icon" size="1em" aria-hidden="true" /></button>
             <button type="button" className="btn btn-sm btn-outline" aria-label="오른쪽으로 돌기" title="오른쪽으로 45° 돌기" disabled={rvState !== 'ok'} onClick={() => link.current?.rotate(45)}><RotateCw className="icon" size="1em" aria-hidden="true" /></button>

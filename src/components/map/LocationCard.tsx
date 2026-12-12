@@ -28,7 +28,7 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
   const link = useRef<RoadviewLink | null>(null);
   const [district, setDistrict] = useState(false);
   const [sky, setSky] = useState(false);
-  const [roads, setRoads] = useState(true);
+  const [roads, setRoads] = useState(false); // 로드뷰 길(파란 선)은 기본으로 끈다
   const [rv, setRv] = useState<'loading' | 'ok' | 'none'>('loading');
   const [miss, setMiss] = useState(false);
   const g = PROPERTY_GEO[p.id];
@@ -94,7 +94,7 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
           <div className="map-wrap" style={{ height: HEIGHT }}>
             <div ref={mapBox} className="map-box" />
             <MapStatus status={status} height={HEIGHT} />
-            {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다. 파란 길 위를 눌러 보세요</div>}
+            {miss && <div className="map-toast">그 자리에는 로드뷰가 없습니다. &apos;로드뷰 길&apos;을 켜고 파란 길 위를 눌러 보세요</div>}
           </div>
           <div className="row map-tools">
             <button type="button" className={`btn btn-sm ${sky ? '' : 'btn-outline'}`} aria-pressed={sky} onClick={() => setSky(!sky)}>스카이뷰</button>
@@ -104,7 +104,7 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
             <a className="small" href={kakaoMapLink(p.complex, g.lat, g.lng)} target="_blank" rel="noopener noreferrer">카카오맵에서 크게 보기 ↗</a>
           </div>
           <div className="small muted" style={{ marginTop: 6 }}>
-            <span className="rv-legend" aria-hidden="true" /> 로드뷰 보는 위치·방향. 아이콘을 끌어 옮기거나, 파란 길을 누르면 그 자리로 이동합니다
+            <span className="rv-legend" aria-hidden="true" /> 로드뷰 보는 위치·방향. 아이콘을 끌어 옮기거나 지도를 누르면 그 자리로 이동합니다. &apos;로드뷰 길&apos;을 켜면 로드뷰가 있는 길이 파랗게 보입니다
           </div>
         </div>
         <div>

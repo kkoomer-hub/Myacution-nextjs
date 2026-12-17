@@ -121,7 +121,7 @@ function DetailBody({ a }: { a: Analysis }) {
               <div className="small muted" style={{ marginBottom: 6 }}>
                 {ln.regulated ? '토지거래허가구역' : '비규제지역'} · {HOUSE_STATUS[ln.status]}{ln.statusNote ? ` (${tidy(ln.statusNote)})` : ''}
               </div>
-              <table className="data"><tbody>
+              <table className="data data-kv"><tbody>
                 {ln.rows.map((r) => (
                   <tr key={r.key}>
                     <td>{r.label}</td>
@@ -153,7 +153,7 @@ function DetailBody({ a }: { a: Analysis }) {
     const c = costs(p, bid, cfg);
     two.push(
       <div key="costs" className="card"><h2>부대비용 <span className="sub">입찰가 {won(bid)} 기준</span></h2>
-        <table className="data"><tbody>
+        <table className="data data-kv"><tbody>
           {c.items.map((x) => <tr key={x.label}><td>{x.label}</td><td className="r">{won(x.value)}</td></tr>)}
           <tr><td className="strong">합계</td><td className="r strong">{won(c.total)} <span className="muted small">({pct(c.total / bid)})</span></td></tr>
         </tbody></table>

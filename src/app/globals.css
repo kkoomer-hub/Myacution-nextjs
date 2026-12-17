@@ -242,6 +242,11 @@ table.data { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .data .addr { white-space: normal; min-width: 200px; }
 .data .addr .sub { color: var(--muted); font-size: var(--fs-small); }
 .data tr.excluded td { color: var(--muted); }
+/* 이름–값 표 (카드 안에 .table-wrap 없이 쓰는 표) · 이름 칸은 줄바꿈해서 값이 카드 밖으로 밀리지 않게 */
+.data-kv td { padding-left: 0; padding-right: 0; }
+.data-kv td:first-child { white-space: normal; padding-right: 12px; }
+.data-kv td:last-child { width: 1%; }
+.data-kv tbody tr:hover { background: none; }
 .up { color: var(--bad); } .down { color: var(--primary); }
 
 /* 탭 */
@@ -297,7 +302,7 @@ textarea { resize: vertical; min-height: 96px; }
 .chip.on-bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
 
 /* 정의 목록 */
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.kv { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 

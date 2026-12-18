@@ -5,7 +5,7 @@
    저장 뒤에는 화면 자료를 다시 읽어 판정을 새로 계산한다.
    ========================================================= */
 import { revalidatePath } from 'next/cache';
-import type { BidQuote } from '@/lib/types';
+import type { AnalysisLite, BidQuote } from '@/lib/types';
 import { requireUser } from '../auth/session';
 import * as clients from '../services/clients';
 import { run, type Result } from '../services/errors';
@@ -16,7 +16,7 @@ import { importNotion, type NotionReport } from '../services/notion';
 import { importNotionClients, type NotionClientReport } from '../services/notionClients';
 import * as properties from '../services/properties';
 import * as settings from '../services/settings';
-import { quoteBid } from '../services/workspace';
+import { clientAnalyses, quoteBid } from '../services/workspace';
 
 const refresh = () => revalidatePath('/', 'layout');
 const str = (v: unknown, max = 100): string => String(v ?? '').slice(0, max);
@@ -141,4 +141,10 @@ export async function syncTradesAction(): Promise<Result<{ report: MolitReport }
     refresh();
     return { report };
   });
+}
+
+/** 고객 화면: 선택 고객이 아닌 고객의 매칭 결과 (저장하지 않으므로 refresh 없음) */
+export async function clientAnalysesAction(clientId: string): Promise<Result<{ list: AnalysisLite[] }>> {
+  await requireUser();
+  return run(async () => ({ list: await clientAnalyses(str(clientId)) }));
 }

@@ -5,14 +5,15 @@ import 'server-only';
    ========================================================= */
 import { costs, prob } from '@/lib/engine/estimate';
 import { cashNeed, limit } from '@/lib/engine/loan';
-import { analyze } from '@/lib/engine/screen';
+import { analyze, verdictForClient } from '@/lib/engine/screen';
 import { tenantCheck } from '@/lib/engine/tenant';
 import { mergeConfig } from '@/lib/state/config-merge';
-import type { AnalysisLite, BidQuote, Client, Comp, Config, Memo, Property, Workspace } from '@/lib/types';
+import type { AnalysisLite, BidQuote, Client, Comp, Config, Memo, Property, Trade, Workspace } from '@/lib/types';
 import { decryptOrEmpty } from '../crypto';
 import * as clientsRepo from '../repositories/clients';
 import * as marketRepo from '../repositories/market';
 import * as propsRepo from '../repositories/properties';
+import type { PropertyRow } from '../repositories/properties';
 import * as settingsRepo from '../repositories/settings';
 import { todayKst } from '../time';
 import { UserError } from './errors';
@@ -21,7 +22,21 @@ import { indexTrades, toClient, toComp, toProperty, tradesFor } from './mappers'
 /** 고객 미선택일 때의 판정 묶음 키 */
 export const NO_CLIENT = '';
 
-export type Domain = Omit<Workspace, 'analyses' | 'userName'>;
+export type Domain = Omit<Workspace, 'analyses' | 'matchCounts' | 'userName'>;
+
+/** 물건들의 실거래를 찾을 범위: 동·종류마다 면적 최소-1 ~ 최대+1 (tradesFor가 면적 차이 1㎡까지 본다) */
+function tradeScopes(rows: PropertyRow[]): marketRepo.TradeScope[] {
+  const m = new Map<string, marketRepo.TradeScope>();
+  rows.forEach((r) => {
+    const area = Number(r.area_m2);
+    if (!r.dong || !r.area_m2 || !Number.isFinite(area)) return;
+    const k = [r.sido, r.gu, r.dong, r.cat].join('|');
+    const s = m.get(k);
+    if (!s) m.set(k, { sido: r.sido, gu: r.gu, dong: r.dong, cat: r.cat, minArea: area - 1, maxArea: area + 1 });
+    else { s.minArea = Math.min(s.minArea, area - 1); s.maxArea = Math.max(s.maxArea, area + 1); }
+  });
+  return [...m.values()];
+}
 
 export async function loadDomain(): Promise<Domain> {
   const todayStr = todayKst();
@@ -29,8 +44,8 @@ export async function loadDomain(): Promise<Domain> {
     propsRepo.listProperties('active'), propsRepo.listReviews(),
     marketRepo.listSaleResults(), clientsRepo.listClients(), settingsRepo.listSettings(),
   ]);
-  // 실거래는 물건이 있는 법정동 것만 읽는다 (국토부에서 지역 전체를 받아 두므로 전부 읽으면 느리다)
-  const tradeRows = await marketRepo.listTradesInDongs([...new Set(propRows.map((p) => p.dong).filter((d): d is string => !!d))]);
+  // 실거래는 물건과 같은 동·같은 면적대 것만 읽는다 (국토부에서 지역 전체를 받아 두므로 전부 읽으면 느리다)
+  const tradeRows = await marketRepo.listTradesIn(tradeScopes(propRows));
 
   const reviews = new Map(reviewRows.map((r) => [r.property_id, r]));
   const tradeIndex = indexTrades(tradeRows);
@@ -67,13 +82,38 @@ function lite(p: Property, client: Client | null, cfg: Config, comps: Comp[]): A
   return { ...rest, pid: p.id };
 }
 
+const matched = (v: string) => v === 'pass' || v === 'caution';
+
+/**
+ * 모든 화면이 함께 쓰는 자료. 물건이 많아지면 크기가 커지므로 꼭 필요한 것만 보낸다.
+ * - 판정 결과는 지금 선택한 고객 것만 (다른 고객은 clientAnalyses로 따로 받는다)
+ * - 실거래 목록은 빼고 보낸다 (시세 계산은 판정 결과에 이미 들어 있다. 목록은 상세 화면이 propertyTrades로 받는다)
+ */
 export async function loadWorkspace(userName: string): Promise<Workspace> {
   const d = await loadDomain();
-  const analyses: Record<string, AnalysisLite[]> = {
-    [NO_CLIENT]: d.properties.map((p) => lite(p, null, d.cfg, d.comps)),
-  };
-  d.clients.forEach((c) => { analyses[c.id] = d.properties.map((p) => lite(p, c, d.cfg, d.comps)); });
-  return { ...d, analyses, userName };
+  const active = d.clients.find((c) => c.id === d.activeClientId) ?? null;
+  const list = d.properties.map((p) => lite(p, active, d.cfg, d.comps));
+  const matchCounts: Record<string, number> = {};
+  d.clients.forEach((c) => {
+    matchCounts[c.id] = d.properties.filter((p, i) => matched(verdictForClient(p, list[i], c, d.cfg))).length;
+  });
+  const properties = d.properties.map((p) => (p.trades.length ? { ...p, trades: [] } : p));
+  return { ...d, properties, analyses: { [active ? active.id : NO_CLIENT]: list }, matchCounts, userName };
+}
+
+/** 고객 화면에서 선택 고객이 아닌 고객의 판정 결과 */
+export async function clientAnalyses(clientId: string): Promise<AnalysisLite[]> {
+  const d = await loadDomain();
+  const client = d.clients.find((c) => c.id === clientId);
+  if (!client) throw new UserError('고객을 찾을 수 없습니다. 새로고침 후 다시 시도하세요.');
+  return d.properties.map((p) => lite(p, client, d.cfg, d.comps));
+}
+
+/** 상세 화면에 그릴 이 물건의 실거래 목록 */
+export async function propertyTrades(propertyId: string): Promise<Trade[]> {
+  const row = await propsRepo.findProperty(propertyId);
+  if (!row) return [];
+  return tradesFor(row, indexTrades(await marketRepo.listTradesIn(tradeScopes([row]))));
 }
 
 /** 상세 화면 '내 입찰가': 그 금액으로 부대비용·낙찰확률·대출·필요 현금·임차인 배당을 다시 계산한다 */

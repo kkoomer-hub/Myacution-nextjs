@@ -30,6 +30,7 @@ export const supabaseDriver: Driver = {
       let q = sb().from(table).select('*');
       if (where?.eq) q = q.match(where.eq);
       if (where?.in) q = q.in(where.in.col, where.in.values);
+      if (where?.between) q = q.gte(where.between.col, where.between.min).lte(where.between.col, where.between.max);
       const { data, error } = await q.order(order, { ascending: true }).range(from, from + PAGE - 1);
       if (error) fail(table, '조회', error.message);
       out.push(...((data ?? []) as Row[]));

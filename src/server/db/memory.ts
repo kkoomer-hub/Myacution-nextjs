@@ -9,6 +9,10 @@ const copy = <T>(v: T): T => structuredClone(v);
 function matches(row: Row, where?: Where): boolean {
   if (where?.eq && !Object.entries(where.eq).every(([k, v]) => row[k] === v)) return false;
   if (where?.in && !where.in.values.includes(row[where.in.col])) return false;
+  if (where?.between) {
+    const v = Number(row[where.between.col]);
+    if (!(v >= where.between.min && v <= where.between.max)) return false;
+  }
   return true;
 }
 

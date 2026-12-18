@@ -3,10 +3,11 @@
    AppStateProvider — 서버가 보낸 자료와 브라우저 상태를 합쳐 화면에 나눠 준다
    판정은 서버가 끝내서 보낸다. 여기서는 물건과 판정 결과를 ID로 이어 붙이기만 한다.
    ========================================================= */
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { clientAnalysesAction } from '@/server/actions/workspace';
 import { toDate } from '../format';
 import { isOn } from '../modules';
-import type { Analysis, Client, Config, ConfigOverride, Memo, Property, Sample, Workspace } from '../types';
+import type { Analysis, AnalysisLite, Client, Config, ConfigOverride, Memo, Property, Sample, Workspace } from '../types';
 import { actions, getServerSnapshot, getSnapshot, setServer, subscribe, type LocalState } from './app-store';
 import { mergeConfig } from './config-merge';
 
@@ -20,8 +21,12 @@ export interface AppData extends Omit<LocalState, 'overlay'> {
   activeClientId: string | null;
   favs: string[];
   memo: Record<string, Memo>;
-  /** 고객별 판정 결과. 키: 고객 ID, 고객 미선택은 '' */
+  /** 판정 결과. 서버는 지금 선택한 고객 것만 보낸다. 키: 고객 ID, 고객 미선택은 '' */
   analysesBy: Record<string, Analysis[]>;
+  /** 물건 ID → 물건 */
+  byId: Map<string, Property>;
+  /** 고객별 통과·주의 물건 수 */
+  matchCounts: Record<string, number>;
   userName: string;
 }
 
@@ -56,16 +61,13 @@ export function AppStateProvider({ server, children }: { server: Workspace; chil
     const sample = stableSample(server);
     const byId = new Map(sample.properties.map((p) => [p.id, p]));
     const analysesBy: Record<string, Analysis[]> = {};
-    Object.entries(server.analyses).forEach(([key, list]) => {
-      analysesBy[key] = list.flatMap(({ pid, ...rest }) => {
-        const p = byId.get(pid);
-        return p ? [{ ...rest, p }] : [];
-      });
-    });
+    Object.entries(server.analyses).forEach(([key, list]) => { analysesBy[key] = joinAnalyses(list, byId); });
     return {
       today: toDate(server.todayStr),
       sample,
+      byId,
       analysesBy,
+      matchCounts: server.matchCounts,
     };
   }, [server]);
 
@@ -112,12 +114,39 @@ export function useModule(): (id: string) => boolean {
 
 const NONE: Analysis[] = [];
 
+function joinAnalyses(list: AnalysisLite[], byId: Map<string, Property>): Analysis[] {
+  return list.flatMap(({ pid, ...rest }) => {
+    const p = byId.get(pid);
+    return p ? [{ ...rest, p }] : [];
+  });
+}
+
 /** 서버가 계산한 판정 결과 — client를 넘기지 않으면 현재 선택 고객 기준 */
 export function useAnalyses(client?: Client | null): Analysis[] {
   const d = useApp();
   const active = useActiveClient();
   const c = client === undefined ? active : client;
   return d.analysesBy[c ? c.id : ''] ?? NONE;
+}
+
+/**
+ * 아무 고객의 판정 결과. 서버가 함께 보낸 고객(선택 고객)이면 바로 쓰고,
+ * 아니면 서버에 따로 물어본다. 화면 자료가 새로 오면(저장 뒤) 다시 받는다. 받는 동안은 null.
+ */
+export function useClientAnalyses(client: Client): Analysis[] | null {
+  const d = useApp();
+  const have = d.analysesBy[client.id];
+  const [got, setGot] = useState<{ key: unknown; id: string; list: Analysis[] } | null>(null);
+  useEffect(() => {
+    if (have) return;
+    let live = true;
+    void clientAnalysesAction(client.id).then((r) => {
+      if (live && r.ok) setGot({ key: d.analysesBy, id: client.id, list: joinAnalyses(r.list, d.byId) });
+    });
+    return () => { live = false; };
+  }, [have, client.id, d.analysesBy, d.byId]);
+  if (have) return have;
+  return got && got.id === client.id && got.key === d.analysesBy ? got.list : null;
 }
 
 export { actions };

@@ -9,6 +9,8 @@ export interface Where {
   eq?: Row;
   /** 칸 값이 목록 안에 있는 줄 */
   in?: { col: string; values: unknown[] };
+  /** 칸 값이 min 이상 max 이하인 줄 (숫자) */
+  between?: { col: string; min: number; max: number };
 }
 
 export interface Driver {

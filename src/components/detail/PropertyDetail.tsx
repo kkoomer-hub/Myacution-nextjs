@@ -10,7 +10,7 @@ import { daysBefore } from '@/lib/engine/estimate';
 import { dateLabel, pct, pyeong, won, wonFull } from '@/lib/format';
 import { actions, useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import { quoteBidAction } from '@/server/actions/workspace';
-import type { Analysis, BidQuote, Client, EstimateOk, Gate } from '@/lib/types';
+import type { Analysis, BidQuote, Client, EstimateOk, Gate, Trade } from '@/lib/types';
 import BidRangeChart from '../charts/BidRangeChart';
 import CompsChart from '../charts/CompsChart';
 import TradeChart from '../charts/TradeChart';
@@ -19,15 +19,16 @@ import SyncTrades from '../market/SyncTrades';
 import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, VerdictIcon, tidy } from '../ui';
 import ScoreMeter from '../charts/ScoreMeter';
 
-export default function PropertyDetail({ id }: { id: string }) {
+/** trades: 이 물건의 실거래 목록 (화면 공통 자료에는 빠져 있어 상세 화면이 따로 받아 넘긴다) */
+export default function PropertyDetail({ id, trades }: { id: string; trades: Trade[] }) {
   const all = useAnalyses();
   const a = all.find((x) => x.p.id === id) || null;
 
   if (!a) return <div className="empty">물건을 찾을 수 없습니다. <Link href="/list">목록으로</Link></div>;
-  return <DetailBody a={a} />;
+  return <DetailBody a={a} trades={trades} />;
 }
 
-function DetailBody({ a }: { a: Analysis }) {
+function DetailBody({ a, trades }: { a: Analysis; trades: Trade[] }) {
   const d = useApp();
   const isOn = useModule();
   const client = useActiveClient();
@@ -180,14 +181,14 @@ function DetailBody({ a }: { a: Analysis }) {
         ) : m.source === '수동입력'
           ? <div className="notice warn">실거래 데이터가 없어 수동 입력 시세를 사용 중입니다</div>
           : <div className="notice warn">12개월 실거래 0건: 시세 검증 불가</div>}
-        {p.trades.length === 0 && <SyncTrades />}
-        <TradeChart trades={p.trades} mkt={m} saleDate={p.saleDate} appraisal={p.appraisal} stableBid={a.est.ok ? a.est.plans[0].bid : null} />
-        {p.trades.length > 0 && (
+        {trades.length === 0 && <SyncTrades />}
+        <TradeChart trades={trades} mkt={m} saleDate={p.saleDate} appraisal={p.appraisal} stableBid={a.est.ok ? a.est.plans[0].bid : null} />
+        {trades.length > 0 && (
           <details className="table-toggle">
-            <summary>표로 보기 ({p.trades.length}건)</summary>
+            <summary>표로 보기 ({trades.length}건)</summary>
             <div className="table-wrap"><table className="data">
               <thead><tr><th>계약일</th><th className="r">층</th><th className="r">거래가</th></tr></thead>
-              <tbody>{p.trades.map((t, i) => <tr key={i}><td className="num">{t.date}</td><td className="r">{t.floor}층</td><td className="r">{won(t.price)}</td></tr>)}</tbody>
+              <tbody>{trades.map((t, i) => <tr key={i}><td className="num">{t.date}</td><td className="r">{t.floor}층</td><td className="r">{won(t.price)}</td></tr>)}</tbody>
             </table></div>
           </details>
         )}

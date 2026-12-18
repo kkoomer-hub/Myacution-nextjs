@@ -17,7 +17,7 @@ import { parseCsv } from '@/server/services/csv';
 import { importCsv } from '@/server/services/imports';
 import * as properties from '@/server/services/properties';
 import * as settings from '@/server/services/settings';
-import { loadWorkspace, quoteBid } from '@/server/services/workspace';
+import { clientAnalyses, loadWorkspace, propertyTrades, quoteBid } from '@/server/services/workspace';
 import { todayKst } from '@/server/time';
 
 const TABLES = ['users', 'sessions', 'properties', 'property_reviews', 'market_trades', 'sale_results', 'clients', 'app_settings'];
@@ -120,7 +120,8 @@ describe('물건', () => {
     expect((await importCsv('sales', SALES(4), true)).saved).toBe(true);
     const w = await loadWorkspace('나');
     const a = w.analyses[''][0];
-    expect(w.properties[0].trades).toHaveLength(4); // 지번으로 연결 (단지명 표기가 달라도)
+    expect(await propertyTrades(w.properties[0].id)).toHaveLength(4); // 지번으로 연결 (단지명 표기가 달라도)
+    expect(w.properties[0].trades).toHaveLength(0); // 화면 공통 자료에는 실거래 목록을 싣지 않는다
     expect(a.mkt.source).toBe('실거래');
     expect(a.mkt.value).toBeGreaterThan(2_000_000_000);
     expect(a.est.ok).toBe(true);
@@ -208,7 +209,11 @@ describe('고객과 설정', () => {
 
     const w = await loadWorkspace('나');
     expect(w.clients[0]).toMatchObject({ name: '홍길동', phone: '010-1111-2222', cash: 50_000_000, version: 2 });
-    expect(w.analyses[id][0].gates[2].verdict).toBe('exclude'); // 현금 5천만원 < 입찰보증금 1.6억
+    expect(Object.keys(w.analyses)).toEqual(['']); // 판정 결과는 선택 고객(없음) 것만 싣는다
+    expect(w.matchCounts[id]).toBe(0);
+    expect((await clientAnalyses(id))[0].gates[2].verdict).toBe('exclude'); // 현금 5천만원 < 입찰보증금 1.6억
+    await settings.setActiveClient(id);
+    expect(Object.keys((await loadWorkspace('나')).analyses)).toEqual([id]);
 
     await expect(clients.updateClient(id, 1, { name: '옛 화면' })).rejects.toThrow('다른 곳에서');
     await expect(clients.updateClient(id, 2, { cash: -1 })).rejects.toThrow();

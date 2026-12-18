@@ -109,6 +109,17 @@ function score(p: Property, mkt: MarketResult, bid: number, totalCost: number, g
 }
 
 /** 물건 1건을 끝까지 분석 */
+const worstOf = (gates: Gate[]): Verdict =>
+  gates.reduce<Verdict>((w, g) => (VERDICT[g.verdict].rank > VERDICT[w].rank ? g.verdict : w), 'pass');
+
+/**
+ * 이미 판정한 물건을 다른 고객 기준으로 다시 판정한다 (analyze(p, client).verdict와 같다).
+ * 권리·가격 게이트는 고객과 무관하므로 그대로 두고 자금 게이트만 다시 본다. 고객이 많을 때 빠르다.
+ */
+export function verdictForClient(p: Property, a: Pick<Analysis, 'bid' | 'mkt' | 'gates'>, client: Client | null, cfg: Config): Verdict {
+  return worstOf([a.gates[0], a.gates[1], gateFunds(p, client, a.bid, a.mkt, cfg)]);
+}
+
 export function analyze(p: Property, client: Client | null, cfg: Config, comps: Comp[]): Analysis {
   const mkt = market(p, cfg);
   const est = estimate(p, comps, mkt.value, cfg);
@@ -118,7 +129,7 @@ export function analyze(p: Property, client: Client | null, cfg: Config, comps: 
   const g2 = gatePrice(p, mkt, est, cost.total, cfg);
   const g3 = gateFunds(p, client, bid, mkt, cfg);
   const gates: [Gate, Gate, Gate] = [g1, g2, g3];
-  const worst = gates.reduce<Verdict>((w, g) => (VERDICT[g.verdict].rank > VERDICT[w].rank ? g.verdict : w), 'pass');
+  const worst = worstOf(gates);
   const sc = (worst === 'pass' || worst === 'caution') && mkt.value ? score(p, mkt, bid, cost.total, gates) : null;
   const mb = client ? maxBid(p, client, mkt.value, cfg) : null;
   return {

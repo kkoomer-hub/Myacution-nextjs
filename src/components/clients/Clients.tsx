@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { CATEGORIES, HOUSE_STATUS } from '@/lib/config';
 import { VERDICT } from '@/lib/engine/screen';
 import { won } from '@/lib/format';
-import { actions, useActiveClient, useAnalyses, useApp } from '@/lib/state/AppStateProvider';
+import { actions, useActiveClient, useApp, useClientAnalyses } from '@/lib/state/AppStateProvider';
 import type { Cat, Client, HouseStatus } from '@/lib/types';
 import { Chip, CommitInput, Select, VerdictBadge } from '../ui';
 
@@ -55,7 +55,8 @@ function ClientDetail({ c }: { c: Client }) {
   const router = useRouter();
   const save = (patch: Partial<Client>) => actions.updateClient(c.id, patch);
 
-  const res = useAnalyses(c);
+  const got = useClientAnalyses(c);
+  const res = got ?? [];
   const matched = res.filter((a) => a.verdict === 'pass' || a.verdict === 'caution')
     .sort((x, y) => (y.score ? y.score.total : 0) - (x.score ? x.score.total : 0));
   const fundOnly = res.filter((a) => a.gates[2].verdict !== 'exclude' && a.verdict !== 'pass' && a.verdict !== 'caution');
@@ -137,8 +138,8 @@ function ClientDetail({ c }: { c: Client }) {
         )}
       </div>
 
-      <div className="card"><h2>매칭 물건 <span className="sub">3단 게이트 모두 통과(주의 포함) {matched.length}건</span></h2>
-        {matched.length ? (
+      <div className="card"><h2>매칭 물건 <span className="sub">3단 게이트 모두 통과(주의 포함) {got ? `${matched.length}건` : ''}</span></h2>
+        {!got ? <div className="empty">판정 결과를 불러오는 중입니다…</div> : matched.length ? (
           <div className="table-wrap"><table className="data">
             <thead><tr><th>판정</th><th>물건</th><th className="r">안정안</th><th className="r">최대 입찰가</th><th className="r">점수</th></tr></thead>
             <tbody>{matched.map((a) => (

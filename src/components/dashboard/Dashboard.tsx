@@ -92,9 +92,7 @@ export default function Dashboard() {
 
   if (isOn('dash.clients')) {
     const cl = d.clients.map((c) => {
-      const res = d.analysesBy[c.id] ?? [];
-      const ok = res.filter((a) => a.verdict === 'pass' || a.verdict === 'caution').length;
-      return { c, ok };
+      return { c, ok: d.matchCounts[c.id] ?? 0 };
     });
     cards.push(
       <div key="clients" className="card"><h2>고객별 매칭 <span className="sub">자금 게이트 통과 물건 수</span></h2>

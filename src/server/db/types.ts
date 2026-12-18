@@ -11,6 +11,8 @@ export interface Where {
   in?: { col: string; values: unknown[] };
   /** 칸 값이 min 이상 max 이하인 줄 (숫자) */
   between?: { col: string; min: number; max: number };
+  /** 이 중 하나라도 맞는 줄. eq: 같은 값, like: 대소문자 무시 패턴 (*는 아무 글자 0개 이상) */
+  or?: ({ col: string; eq: string } | { col: string; like: string })[];
 }
 
 export interface Driver {

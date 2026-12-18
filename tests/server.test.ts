@@ -197,6 +197,21 @@ describe('물건', () => {
   });
 });
 
+describe('저장소 조건', () => {
+  it('면적 범위와 「지번 같음 또는 단지명 패턴」으로 거른다', async () => {
+    const row = (k: string, complex: string, jibun: string, area: number) => ({ trade_key: k, complex, jibun, area_m2: area });
+    await db().insert('scratch_or', [
+      row('a', '래미안 퍼스티지 아파트', '1-1', 84.9), row('b', '다른단지', '22', 84.5),
+      row('c', '다른단지', '9', 84.5), row('d', '래미안퍼스티지', '9', 59.9),
+    ]);
+    const got = await db().select('scratch_or', 'trade_key', {
+      between: { col: 'area_m2', min: 83.9, max: 85.9 },
+      or: [{ col: 'jibun', eq: '22' }, { col: 'complex', like: '래*미*안*퍼*스*티*지*' }],
+    });
+    expect(got.map((r) => r.trade_key)).toEqual(['a', 'b']);
+  });
+});
+
 describe('고객과 설정', () => {
   it('고객을 만들고 고치면 판정에 반영되고, 연락처는 암호문으로 저장된다', async () => {
     await properties.createProperty(input());

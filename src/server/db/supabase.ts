@@ -19,6 +19,9 @@ function sb(): SupabaseClient {
   return client;
 }
 
+/** PostgREST 조건 값: 쉼표·괄호가 있어도 되도록 큰따옴표로 감싼다 */
+const quote = (v: string) => `"${v.replace(/[\\"]/g, '\\$&')}"`;
+
 function fail(table: string, op: string, message: string): never {
   throw new Error(`DB 오류 (${table} ${op}): ${message}`);
 }
@@ -30,6 +33,7 @@ export const supabaseDriver: Driver = {
       let q = sb().from(table).select('*');
       if (where?.eq) q = q.match(where.eq);
       if (where?.in) q = q.in(where.in.col, where.in.values);
+      if (where?.or) q = q.or(where.or.map((c) => ('eq' in c ? `${c.col}.eq.${quote(c.eq)}` : `${c.col}.ilike.${quote(c.like)}`)).join(','));
       if (where?.between) q = q.gte(where.between.col, where.between.min).lte(where.between.col, where.between.max);
       const { data, error } = await q.order(order, { ascending: true }).range(from, from + PAGE - 1);
       if (error) fail(table, '조회', error.message);

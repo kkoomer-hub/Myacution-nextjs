@@ -9,6 +9,12 @@ const copy = <T>(v: T): T => structuredClone(v);
 function matches(row: Row, where?: Where): boolean {
   if (where?.eq && !Object.entries(where.eq).every(([k, v]) => row[k] === v)) return false;
   if (where?.in && !where.in.values.includes(row[where.in.col])) return false;
+  if (where?.or && !where.or.some((c) => {
+    const v = row[c.col];
+    if ('eq' in c) return v === c.eq;
+    const re = new RegExp('^' + c.like.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/_/g, '.')).join('.*') + '$', 'is');
+    return typeof v === 'string' && re.test(v);
+  })) return false;
   if (where?.between) {
     const v = Number(row[where.between.col]);
     if (!(v >= where.between.min && v <= where.between.max)) return false;

@@ -17,23 +17,29 @@ import type { PropertyRow } from '../repositories/properties';
 import * as settingsRepo from '../repositories/settings';
 import { todayKst } from '../time';
 import { UserError } from './errors';
-import { indexTrades, toClient, toComp, toProperty, tradesFor } from './mappers';
+import { indexTrades, normComplex, toClient, toComp, toProperty, tradesFor } from './mappers';
 
 /** 고객 미선택일 때의 판정 묶음 키 */
 export const NO_CLIENT = '';
 
 export type Domain = Omit<Workspace, 'analyses' | 'matchCounts' | 'userName'>;
 
-/** 물건들의 실거래를 찾을 범위: 동·종류마다 면적 최소-1 ~ 최대+1 (tradesFor가 면적 차이 1㎡까지 본다) */
+/**
+ * 물건마다 실거래를 찾을 범위. tradesFor가 고르는 거래(같은 동·종류, 면적 차이 1㎡ 이내, 지번이 같거나
+ * 공백·끝의 '아파트'를 뺀 단지명이 같은 것)를 빠짐없이 담되, 그보다 크게 넓지 않게 DB에서 먼저 거른다.
+ * 단지명 패턴은 글자 사이마다 *를 넣는다: 공백이 끼어 있거나 '아파트'가 붙은 이름도 걸린다.
+ */
 function tradeScopes(rows: PropertyRow[]): marketRepo.TradeScope[] {
   const m = new Map<string, marketRepo.TradeScope>();
   rows.forEach((r) => {
     const area = Number(r.area_m2);
-    if (!r.dong || !r.area_m2 || !Number.isFinite(area)) return;
-    const k = [r.sido, r.gu, r.dong, r.cat].join('|');
-    const s = m.get(k);
-    if (!s) m.set(k, { sido: r.sido, gu: r.gu, dong: r.dong, cat: r.cat, minArea: area - 1, maxArea: area + 1 });
-    else { s.minArea = Math.min(s.minArea, area - 1); s.maxArea = Math.max(s.maxArea, area + 1); }
+    if (!r.dong || r.area_m2 == null || !Number.isFinite(area)) return;
+    const name = normComplex(r.complex);
+    const s: marketRepo.TradeScope = {
+      sido: r.sido, gu: r.gu, dong: r.dong, cat: r.cat, minArea: area - 1, maxArea: area + 1,
+      jibun: r.jibun || null, complexLike: name ? [...name].join('*') + '*' : null,
+    };
+    m.set(JSON.stringify(s), s);
   });
   return [...m.values()];
 }

@@ -9,6 +9,7 @@ import { importCsvAction, importNotionAction } from '@/server/actions/workspace'
 import type { ImportReport } from '@/server/services/imports';
 import type { NotionReport } from '@/server/services/notion';
 import { dateLabel, won } from '@/lib/format';
+import SyncTrades from '../market/SyncTrades';
 import { Select } from '../ui';
 
 const KINDS = [
@@ -66,6 +67,13 @@ export default function Imports() {
   return (
     <div className="stack">
       <NotionImport />
+      <div className="card"><h2>국토부 실거래 <span className="sub">아파트 매매 · 최근 12개월</span></h2>
+        <p className="small muted" style={{ margin: '0 0 10px' }}>
+          진행 중인 아파트 물건이 있는 지역의 실거래를 받아 시세로 연결합니다. 노션·파일로 물건을 저장하면 자동으로 받고, 여기서 직접 다시 받을 수도 있습니다.
+          이미 받은 달은 건너뛰고 최근 3개월만 다시 받습니다.
+        </p>
+        <SyncTrades />
+      </div>
       <div className="card"><h2>파일 올리기 <span className="sub">CSV</span></h2>
         <div className="filters">
           <div className="field">

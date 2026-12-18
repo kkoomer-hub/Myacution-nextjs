@@ -25,10 +25,12 @@ export type Domain = Omit<Workspace, 'analyses' | 'userName'>;
 
 export async function loadDomain(): Promise<Domain> {
   const todayStr = todayKst();
-  const [propRows, reviewRows, tradeRows, saleRows, clientRows, settings] = await Promise.all([
-    propsRepo.listProperties('active'), propsRepo.listReviews(), marketRepo.listTrades(),
+  const [propRows, reviewRows, saleRows, clientRows, settings] = await Promise.all([
+    propsRepo.listProperties('active'), propsRepo.listReviews(),
     marketRepo.listSaleResults(), clientsRepo.listClients(), settingsRepo.listSettings(),
   ]);
+  // 실거래는 물건이 있는 법정동 것만 읽는다 (국토부에서 지역 전체를 받아 두므로 전부 읽으면 느리다)
+  const tradeRows = await marketRepo.listTradesInDongs([...new Set(propRows.map((p) => p.dong).filter((d): d is string => !!d))]);
 
   const reviews = new Map(reviewRows.map((r) => [r.property_id, r]));
   const tradeIndex = indexTrades(tradeRows);

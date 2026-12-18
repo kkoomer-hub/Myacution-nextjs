@@ -13,6 +13,7 @@ import { kakaoMapLink, kakaoRoadviewLink, type Kakao } from '@/lib/kakao';
 import { useApp } from '@/lib/state/AppStateProvider';
 import type { Property, Verdict } from '@/lib/types';
 import { MapStatus, makePin } from './common';
+import FillCoords from './FillCoords';
 import { linkRoadview, type RoadviewLink } from './roadview';
 import { useKakao } from './useKakao';
 
@@ -79,7 +80,10 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
   if (!g) {
     return (
       <div className="card"><h2>위치·로드뷰</h2>
-        <div className="empty">이 물건은 위치 정보가 없습니다</div>
+        <div className="empty stack">
+          <span>이 물건은 위치 정보가 없습니다</span>
+          <FillCoords missing={1} compact />
+        </div>
       </div>
     );
   }

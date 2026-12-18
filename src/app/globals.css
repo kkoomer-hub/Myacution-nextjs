@@ -428,6 +428,13 @@ button.map-pin:hover, button.map-pin:focus-visible { transform: translateY(-1px)
 .map-page.is-full { height: 100dvh; }
 .map-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
 .map-side-head { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-bottom: 1px solid var(--border); }
+/* 국토부 실거래 불러오기 버튼 */
+.sync-trades { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+/* 위치(좌표)가 없는 물건 → 위치 찾기 버튼 */
+.fill-coords { display: flex; flex-direction: column; gap: 6px; }
+.fill-coords-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.fill-coords.is-compact { align-items: center; text-align: center; }
+.fill-coords.is-compact .fill-coords-row { justify-content: center; }
 .map-side-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 .map-side-list li { border-bottom: 1px solid var(--border); }
 .map-side-list button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 14px; text-align: left; background: none; border: none; font: inherit; color: inherit; cursor: pointer; }

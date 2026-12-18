@@ -15,6 +15,7 @@ import BidRangeChart from '../charts/BidRangeChart';
 import CompsChart from '../charts/CompsChart';
 import TradeChart from '../charts/TradeChart';
 import LocationCard from '../map/LocationCard';
+import SyncTrades from '../market/SyncTrades';
 import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, VerdictIcon, tidy } from '../ui';
 import ScoreMeter from '../charts/ScoreMeter';
 
@@ -179,6 +180,7 @@ function DetailBody({ a }: { a: Analysis }) {
         ) : m.source === '수동입력'
           ? <div className="notice warn">실거래 데이터가 없어 수동 입력 시세를 사용 중입니다</div>
           : <div className="notice warn">12개월 실거래 0건: 시세 검증 불가</div>}
+        {p.trades.length === 0 && <SyncTrades />}
         <TradeChart trades={p.trades} mkt={m} saleDate={p.saleDate} appraisal={p.appraisal} stableBid={a.est.ok ? a.est.plans[0].bid : null} />
         {p.trades.length > 0 && (
           <details className="table-toggle">

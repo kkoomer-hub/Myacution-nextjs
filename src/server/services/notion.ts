@@ -13,7 +13,9 @@ import type { PropertyRow } from '../repositories/properties';
 import { env } from '../env';
 import { todayKst } from '../time';
 import { UserError } from './errors';
+import { fillMissingCoordinates, type GeocodeReport } from './geocode';
 import { saveProperties } from './imports';
+import { syncTrades, type MolitReport } from './molit';
 import { parseInput, type PropertyInput } from './properties';
 
 const NOTION_VERSION = '2025-09-03';
@@ -28,6 +30,8 @@ export interface NotionReport {
   updated: number;
   skipped: { caseNo: string; message: string }[];
   sample: { caseNo: string; complex: string; gu: string; saleDate: string; minPrice: number }[];
+  geocode?: GeocodeReport; // 저장 뒤 좌표 자동 채우기 결과
+  trades?: MolitReport;     // 저장 뒤 국토부 실거래 조회 결과
 }
 
 /* ---------- 노션 값 읽기 ---------- */
@@ -239,5 +243,7 @@ export async function importNotion(save: boolean, limit?: number, minDaysAhead =
     updates.map(({ id, v }) => ({ id, v, sourceUrl: v.sourceUrl, parseNotes: v.parseNotes })),
   );
   rep.saved = true;
+  rep.geocode = await fillMissingCoordinates(); // 좌표가 빈 물건의 위치를 찾아 둔다 (매각기일 가까운 순)
+  rep.trades = await syncTrades();               // 그 지역의 국토부 실거래를 받아 둔다
   return rep;
 }

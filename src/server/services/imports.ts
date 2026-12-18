@@ -12,6 +12,8 @@ import type { SaleResultRow, TradeRow } from '../repositories/market';
 import * as propsRepo from '../repositories/properties';
 import { nowIso } from '../time';
 import { toRecords } from './csv';
+import { fillMissingCoordinates, type GeocodeReport } from './geocode';
+import { syncTrades, type MolitReport } from './molit';
 import { UserError } from './errors';
 import { parseInput, type PropertyInput } from './properties';
 
@@ -25,6 +27,8 @@ export interface ImportReport {
   updated: number;
   unchanged: number;
   errors: { line: number; message: string }[];
+  geocode?: GeocodeReport; // 물건 저장 뒤 좌표 자동 채우기 결과
+  trades?: MolitReport;     // 물건 저장 뒤 국토부 실거래 조회 결과
 }
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -163,10 +167,18 @@ async function importProperties(text: string, save: boolean): Promise<ImportRepo
 
   await saveProperties(creates.map((v) => ({ v, source: 'csv' })), updates);
   rep.saved = true;
+  rep.geocode = await fillMissingCoordinates();
+  rep.trades = await syncTrades();
   return rep;
 }
 
 /* ---------- 실거래 ---------- */
+
+/** 거래 내용으로 만든 키. 같은 거래는 파일·국토부 어디서 와도 한 줄만 남는다 */
+export function tradeKeyOf(row: Omit<TradeRow, 'trade_key'>): string {
+  const key = [row.cat, row.sido, row.gu, row.dong, row.jibun || '', row.complex || '', row.area_m2, row.floor ?? '', row.trade_date, row.price].join('|');
+  return createHash('sha256').update(key).digest('hex').slice(0, 40);
+}
 
 function tradeFromCsv(d: Record<string, string>): TradeRow {
   const priceWon = numOrNull(d, '거래금액');
@@ -180,8 +192,7 @@ function tradeFromCsv(d: Record<string, string>): TradeRow {
     trade_date: dateReq(d, '계약일'), price: Math.round(price), canceled: yes(d['해제']),
   };
   if (!row.jibun && !row.complex) throw new RowError("'지번'과 '단지명' 중 하나는 있어야 물건과 연결할 수 있습니다");
-  const key = [row.cat, row.sido, row.gu, row.dong, row.jibun || '', row.complex || '', row.area_m2, row.floor ?? '', row.trade_date, row.price].join('|');
-  return { trade_key: createHash('sha256').update(key).digest('hex').slice(0, 40), ...row };
+  return { trade_key: tradeKeyOf(row), ...row };
 }
 
 async function importTrades(text: string, save: boolean): Promise<ImportReport> {

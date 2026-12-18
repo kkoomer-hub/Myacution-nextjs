@@ -19,6 +19,11 @@ export interface SaleResultRow {
 export async function listTrades(): Promise<TradeRow[]> {
   return (await db().select('market_trades', 'trade_key')) as unknown as TradeRow[];
 }
+/** 이 법정동들의 실거래만 (화면을 열 때 전체를 읽지 않도록) */
+export async function listTradesInDongs(dongs: string[]): Promise<TradeRow[]> {
+  if (!dongs.length) return [];
+  return (await db().select('market_trades', 'trade_key', { in: { col: 'dong', values: dongs } })) as unknown as TradeRow[];
+}
 export async function upsertTrades(rows: TradeRow[]): Promise<void> {
   await db().upsert('market_trades', rows as unknown as Record<string, unknown>[], 'trade_key');
 }

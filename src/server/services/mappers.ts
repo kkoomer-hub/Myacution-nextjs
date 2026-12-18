@@ -27,14 +27,18 @@ export function indexTrades(rows: TradeRow[]): Map<string, TradeRow[]> {
   return m;
 }
 
-/** 이 물건과 같은 단지·같은 평형의 실거래: 지번이 양쪽에 있으면 지번으로, 아니면 단지명으로 맞춘다. 면적 차이 1㎡ 이내 */
+/**
+ * 이 물건과 같은 단지·같은 평형의 실거래: 같은 법정동에서 지번이 같거나 단지명이 같은 거래. 면적 차이 1㎡ 이내.
+ * (마이옥션과 국토부의 단지명 표기가 달라도 지번으로, 지번이 달라도 단지명으로 잡힌다)
+ */
 export function tradesFor(p: PropertyRow, index: Map<string, TradeRow[]>): Trade[] {
   const area = num(p.area_m2);
   if (area == null) return [];
   const list = index.get(tradeGroupKey(p.sido, p.gu, p.dong)) || [];
+  const name = normComplex(p.complex);
   return list
     .filter((t) => t.cat === p.cat && Math.abs(Number(t.area_m2) - area) <= 1
-      && (p.jibun && t.jibun ? p.jibun === t.jibun : !!p.complex && normComplex(p.complex) === normComplex(t.complex)))
+      && ((!!p.jibun && p.jibun === t.jibun) || (!!name && name === normComplex(t.complex))))
     .map((t) => ({ date: t.trade_date, price: Number(t.price), floor: num(t.floor) ?? 0 }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }

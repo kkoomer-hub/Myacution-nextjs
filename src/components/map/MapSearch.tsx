@@ -17,6 +17,7 @@ import { useAnalyses, useApp } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
 import { Chip, DDay, VerdictBadge } from '../ui';
 import { MapStatus, makePin } from './common';
+import FillCoords from './FillCoords';
 import { linkRoadview, type RoadviewLink } from './roadview';
 import { useKakao } from './useKakao';
 
@@ -194,6 +195,7 @@ export default function MapSearch() {
             {VERDICTS.map((v) => <Chip key={v} on={verdicts.includes(v)} onClick={() => toggleVerdict(v)}>{VERDICT[v].label}</Chip>)}
           </div>
           <div className="small muted">{items.length}건 · 매각기일 순{GEO_IS_APPROXIMATE ? ' · 위치는 법정동 중심' : ''}</div>
+          <FillCoords missing={items.filter((a) => !geoOf(a.p)).length} />
         </div>
         <ul className="map-side-list">
           {items.length ? items.map((a) => (

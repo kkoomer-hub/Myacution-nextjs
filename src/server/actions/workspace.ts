@@ -10,6 +10,8 @@ import { requireUser } from '../auth/session';
 import * as clients from '../services/clients';
 import { run, type Result } from '../services/errors';
 import { importCsv, type ImportReport } from '../services/imports';
+import { fillMissingCoordinates, type GeocodeReport } from '../services/geocode';
+import { syncTrades, type MolitReport } from '../services/molit';
 import { importNotion, type NotionReport } from '../services/notion';
 import * as properties from '../services/properties';
 import * as settings from '../services/settings';
@@ -105,6 +107,27 @@ export async function importNotionAction(save: boolean): Promise<Result<{ report
   return run(async () => {
     const report = await importNotion(!!save);
     if (report.saved) refresh();
+    return { report };
+  });
+}
+
+/** 좌표가 빈 물건의 위치를 카카오 로컬 API로 찾아 채운다 */
+export async function fillCoordinatesAction(): Promise<Result<{ report: GeocodeReport }>> {
+  await requireUser();
+  return run(async () => {
+    const report = await fillMissingCoordinates();
+    if (report.filled) refresh();
+    return { report };
+  });
+}
+
+/** 국토부 실거래 조회: 위치가 없는 물건은 먼저 위치를 찾고, 그 지역의 최근 12개월 거래를 받는다 */
+export async function syncTradesAction(): Promise<Result<{ report: MolitReport }>> {
+  await requireUser();
+  return run(async () => {
+    await fillMissingCoordinates();
+    const report = await syncTrades();
+    refresh();
     return { report };
   });
 }

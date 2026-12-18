@@ -16,7 +16,7 @@ import { importNotion, type NotionReport } from '../services/notion';
 import { importNotionClients, type NotionClientReport } from '../services/notionClients';
 import * as properties from '../services/properties';
 import * as settings from '../services/settings';
-import { clientAnalyses, quoteBid } from '../services/workspace';
+import { clientAnalyses, matchCounts, quoteBid } from '../services/workspace';
 
 const refresh = () => revalidatePath('/', 'layout');
 const str = (v: unknown, max = 100): string => String(v ?? '').slice(0, max);
@@ -147,4 +147,10 @@ export async function syncTradesAction(): Promise<Result<{ report: MolitReport }
 export async function clientAnalysesAction(clientId: string): Promise<Result<{ list: AnalysisLite[] }>> {
   await requireUser();
   return run(async () => ({ list: await clientAnalyses(str(clientId)) }));
+}
+
+/** 대시보드: 고객별 통과·주의 물건 수 (저장하지 않으므로 refresh 없음) */
+export async function matchCountsAction(): Promise<Result<{ counts: Record<string, number> }>> {
+  await requireUser();
+  return run(async () => ({ counts: await matchCounts() }));
 }

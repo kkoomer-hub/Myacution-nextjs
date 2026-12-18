@@ -17,7 +17,7 @@ import { parseCsv } from '@/server/services/csv';
 import { importCsv } from '@/server/services/imports';
 import * as properties from '@/server/services/properties';
 import * as settings from '@/server/services/settings';
-import { clientAnalyses, loadWorkspace, propertyTrades, quoteBid } from '@/server/services/workspace';
+import { clientAnalyses, loadWorkspace, matchCounts, propertyTrades, quoteBid } from '@/server/services/workspace';
 import { todayKst } from '@/server/time';
 
 const TABLES = ['users', 'sessions', 'properties', 'property_reviews', 'market_trades', 'sale_results', 'clients', 'app_settings'];
@@ -229,7 +229,7 @@ describe('고객과 설정', () => {
     const w = await loadWorkspace('나');
     expect(w.clients[0]).toMatchObject({ name: '홍길동', phone: '010-1111-2222', cash: 50_000_000, version: 2 });
     expect(Object.keys(w.analyses)).toEqual(['']); // 판정 결과는 선택 고객(없음) 것만 싣는다
-    expect(w.matchCounts[id]).toBe(0);
+    expect((await matchCounts())[id]).toBe(0);
     expect((await clientAnalyses(id))[0].gates[2].verdict).toBe('exclude'); // 현금 5천만원 < 입찰보증금 1.6억
     await settings.setActiveClient(id);
     expect(Object.keys((await loadWorkspace('나')).analyses)).toEqual([id]);

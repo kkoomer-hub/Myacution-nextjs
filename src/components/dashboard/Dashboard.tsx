@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
 import { daysBefore } from '@/lib/engine/estimate';
 import { dateLabel, pct, won } from '@/lib/format';
-import { useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
+import { useActiveClient, useAnalyses, useApp, useMatchCounts, useModule } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
 import { DDay, VerdictBadge } from '../ui';
 import ScoreMeter, { ScoreLegend } from '../charts/ScoreMeter';
@@ -91,22 +91,7 @@ export default function Dashboard() {
   }
 
   if (isOn('dash.clients')) {
-    const cl = d.clients.map((c) => {
-      return { c, ok: d.matchCounts[c.id] ?? 0 };
-    });
-    cards.push(
-      <div key="clients" className="card"><h2>고객별 매칭 <span className="sub">자금 게이트 통과 물건 수</span></h2>
-        <ul className="list-plain">{cl.map(({ c, ok }) => (
-          <li key={c.id}>
-            <div className="grow">
-              <Link href={`/clients?id=${encodeURIComponent(c.id)}`}>{c.name}</Link>
-              <div className="small muted">{HOUSE_STATUS[c.houseStatus]} · 가용현금 {won(c.cash)}</div>
-            </div>
-            <span className="num strong">{ok}건</span>
-          </li>
-        ))}</ul>
-      </div>,
-    );
+    cards.push(<ClientMatches key="clients" />);
   }
 
   if (isOn('dash.fav')) {
@@ -147,4 +132,23 @@ export default function Dashboard() {
   parts.push(<p key="foot" className="small muted">샘플 데이터입니다. 단지명·주소·사건번호는 모두 가상입니다.</p>);
 
   return <div className="stack">{parts}</div>;
+}
+
+/** 고객별 매칭 수 — 고객 수 × 물건 수만큼 판정해야 해서 서버에 따로 물어 채운다 */
+function ClientMatches() {
+  const d = useApp();
+  const counts = useMatchCounts();
+  return (
+    <div className="card"><h2>고객별 매칭 <span className="sub">자금 게이트 통과 물건 수</span></h2>
+      <ul className="list-plain">{d.clients.map((c) => (
+        <li key={c.id}>
+          <div className="grow">
+            <Link href={`/clients?id=${encodeURIComponent(c.id)}`}>{c.name}</Link>
+            <div className="small muted">{HOUSE_STATUS[c.houseStatus]} · 가용현금 {won(c.cash)}</div>
+          </div>
+          {counts ? <span className="num strong">{counts[c.id] ?? 0}건</span> : <span className="small muted">세는 중…</span>}
+        </li>
+      ))}</ul>
+    </div>
+  );
 }

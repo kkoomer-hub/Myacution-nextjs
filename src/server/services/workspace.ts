@@ -22,7 +22,7 @@ import { indexTrades, normComplex, toClient, toComp, toProperty, tradesFor } fro
 /** 고객 미선택일 때의 판정 묶음 키 */
 export const NO_CLIENT = '';
 
-export type Domain = Omit<Workspace, 'analyses' | 'matchCounts' | 'userName'>;
+export type Domain = Omit<Workspace, 'analyses' | 'userName'>;
 
 /**
  * 물건마다 실거래를 찾을 범위. tradesFor가 고르는 거래(같은 동·종류, 면적 차이 1㎡ 이내, 지번이 같거나
@@ -92,19 +92,29 @@ const matched = (v: string) => v === 'pass' || v === 'caution';
 
 /**
  * 모든 화면이 함께 쓰는 자료. 물건이 많아지면 크기가 커지므로 꼭 필요한 것만 보낸다.
- * - 판정 결과는 지금 선택한 고객 것만 (다른 고객은 clientAnalyses로 따로 받는다)
+ * - 판정 결과는 지금 선택한 고객 것만 (다른 고객은 clientAnalyses, 고객별 매칭 수는 matchCounts로 따로 받는다)
  * - 실거래 목록은 빼고 보낸다 (시세 계산은 판정 결과에 이미 들어 있다. 목록은 상세 화면이 propertyTrades로 받는다)
  */
 export async function loadWorkspace(userName: string): Promise<Workspace> {
   const d = await loadDomain();
   const active = d.clients.find((c) => c.id === d.activeClientId) ?? null;
   const list = d.properties.map((p) => lite(p, active, d.cfg, d.comps));
-  const matchCounts: Record<string, number> = {};
-  d.clients.forEach((c) => {
-    matchCounts[c.id] = d.properties.filter((p, i) => matched(verdictForClient(p, list[i], c, d.cfg))).length;
-  });
   const properties = d.properties.map((p) => (p.trades.length ? { ...p, trades: [] } : p));
-  return { ...d, properties, analyses: { [active ? active.id : NO_CLIENT]: list }, matchCounts, userName };
+  return { ...d, properties, analyses: { [active ? active.id : NO_CLIENT]: list }, userName };
+}
+
+/**
+ * 대시보드 「고객별 매칭」: 고객마다 통과·주의 물건 수.
+ * 고객 수 × 물건 수만큼 판정해야 해서 화면 공통 자료에 넣지 않고 카드가 따로 부른다.
+ */
+export async function matchCounts(): Promise<Record<string, number>> {
+  const d = await loadDomain();
+  const base = d.properties.map((p) => analyze(p, null, d.cfg, d.comps));
+  const out: Record<string, number> = {};
+  d.clients.forEach((c) => {
+    out[c.id] = d.properties.filter((p, i) => matched(verdictForClient(p, base[i], c, d.cfg))).length;
+  });
+  return out;
 }
 
 /** 고객 화면에서 선택 고객이 아닌 고객의 판정 결과 */

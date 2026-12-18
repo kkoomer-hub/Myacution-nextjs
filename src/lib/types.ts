@@ -299,8 +299,6 @@ export interface Workspace {
   memo: Record<string, Memo>;
   /** 판정 결과. 지금 선택한 고객 것만 보낸다 (키: 고객 ID, 고객 미선택은 ''). 다른 고객 것은 필요할 때 따로 받는다 */
   analyses: Record<string, AnalysisLite[]>;
-  /** 고객별 통과·주의 물건 수 (대시보드 「고객별 매칭」) */
-  matchCounts: Record<string, number>;
   userName: string;
 }
 

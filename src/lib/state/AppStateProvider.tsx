@@ -4,7 +4,7 @@
    판정은 서버가 끝내서 보낸다. 여기서는 물건과 판정 결과를 ID로 이어 붙이기만 한다.
    ========================================================= */
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { clientAnalysesAction } from '@/server/actions/workspace';
+import { clientAnalysesAction, matchCountsAction } from '@/server/actions/workspace';
 import { toDate } from '../format';
 import { isOn } from '../modules';
 import type { Analysis, AnalysisLite, Client, Config, ConfigOverride, Memo, Property, Sample, Workspace } from '../types';
@@ -25,8 +25,6 @@ export interface AppData extends Omit<LocalState, 'overlay'> {
   analysesBy: Record<string, Analysis[]>;
   /** 물건 ID → 물건 */
   byId: Map<string, Property>;
-  /** 고객별 통과·주의 물건 수 */
-  matchCounts: Record<string, number>;
   userName: string;
 }
 
@@ -67,7 +65,6 @@ export function AppStateProvider({ server, children }: { server: Workspace; chil
       sample,
       byId,
       analysesBy,
-      matchCounts: server.matchCounts,
     };
   }, [server]);
 
@@ -147,6 +144,18 @@ export function useClientAnalyses(client: Client): Analysis[] | null {
   }, [have, client.id, d.analysesBy, d.byId]);
   if (have) return have;
   return got && got.id === client.id && got.key === d.analysesBy ? got.list : null;
+}
+
+/** 고객별 통과·주의 물건 수 (서버에 따로 물어본다. 화면 자료가 새로 오면 다시 받는다). 받는 동안은 null */
+export function useMatchCounts(): Record<string, number> | null {
+  const d = useApp();
+  const [got, setGot] = useState<{ key: unknown; counts: Record<string, number> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void matchCountsAction().then((r) => { if (live && r.ok) setGot({ key: d.analysesBy, counts: r.counts }); });
+    return () => { live = false; };
+  }, [d.analysesBy]);
+  return got && got.key === d.analysesBy ? got.counts : null;
 }
 
 export { actions };

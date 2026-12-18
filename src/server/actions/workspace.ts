@@ -13,6 +13,7 @@ import { importCsv, type ImportReport } from '../services/imports';
 import { fillMissingCoordinates, type GeocodeReport } from '../services/geocode';
 import { syncTrades, type MolitReport } from '../services/molit';
 import { importNotion, type NotionReport } from '../services/notion';
+import { importNotionClients, type NotionClientReport } from '../services/notionClients';
 import * as properties from '../services/properties';
 import * as settings from '../services/settings';
 import { quoteBid } from '../services/workspace';
@@ -106,6 +107,16 @@ export async function importNotionAction(save: boolean): Promise<Result<{ report
   await requireUser();
   return run(async () => {
     const report = await importNotion(!!save);
+    if (report.saved) refresh();
+    return { report };
+  });
+}
+
+/** 노션 「고객」 DB에서 계약 고객 가져오기. save=false 면 검사만 한다. */
+export async function importNotionClientsAction(save: boolean): Promise<Result<{ report: NotionClientReport }>> {
+  await requireUser();
+  return run(async () => {
+    const report = await importNotionClients(!!save);
     if (report.saved) refresh();
     return { report };
   });

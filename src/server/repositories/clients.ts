@@ -12,6 +12,7 @@ export interface ClientRow {
   area_min: number | null; area_max: number | null; price_max: number | null;
   status: string; consent_at: string | null; note: string;
   version: number; created_at: string; updated_at: string;
+  notion_page_id?: string | null; // 노션 「고객」 DB에서 가져온 고객만 (003_client_notion.sql)
 }
 
 export async function listClients(): Promise<ClientRow[]> {

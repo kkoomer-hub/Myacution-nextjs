@@ -3,11 +3,14 @@
    Imports — CSV 파일로 물건·실거래·낙찰사례 올리기
    파일을 고르면 먼저 검사만 하고, 오류가 없을 때만 저장할 수 있다.
    노션 「경매 물건 모니터링」 DB에서도 매각 예정 물건을 가져올 수 있다.
+   노션 「고객」 DB에서 계약 고객도 가져올 수 있다.
    ========================================================= */
 import { useRef, useState } from 'react';
-import { importCsvAction, importNotionAction } from '@/server/actions/workspace';
+import { importCsvAction, importNotionAction, importNotionClientsAction } from '@/server/actions/workspace';
 import type { ImportReport } from '@/server/services/imports';
 import type { NotionReport } from '@/server/services/notion';
+import type { NotionClientReport } from '@/server/services/notionClients';
+import { CATEGORIES, HOUSE_STATUS } from '@/lib/config';
 import { dateLabel, won } from '@/lib/format';
 import SyncTrades from '../market/SyncTrades';
 import { Select } from '../ui';
@@ -67,6 +70,7 @@ export default function Imports() {
   return (
     <div className="stack">
       <NotionImport />
+      <NotionClientImport />
       <div className="card"><h2>국토부 실거래 <span className="sub">아파트 매매 · 최근 12개월</span></h2>
         <p className="small muted" style={{ margin: '0 0 10px' }}>
           진행 중인 아파트 물건이 있는 지역의 실거래를 받아 시세로 연결합니다. 노션·파일로 물건을 저장하면 자동으로 받고, 여기서 직접 다시 받을 수도 있습니다.
@@ -187,6 +191,80 @@ function NotionImport() {
       <div className="form-actions" style={{ marginTop: 12 }}>
         {!report?.saved && <button className={n > 0 ? 'btn btn-outline' : 'btn'} disabled={!!busy} onClick={() => call(false)}>{busy === 'check' ? '노션 읽는 중' : report ? '다시 확인' : '노션 확인'}</button>}
         {report && !report.saved && n > 0 && <button className="btn" disabled={!!busy} onClick={() => call(true)}>{busy === 'save' ? '저장 중' : `${n.toLocaleString()}건 저장`}</button>}
+      </div>
+    </div>
+  );
+}
+
+/** 노션 「고객」 DB에서 계약 고객 가져오기: 먼저 확인하고, 인원을 본 뒤 저장한다 */
+function NotionClientImport() {
+  const [report, setReport] = useState<NotionClientReport | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<'' | 'check' | 'save'>('');
+
+  const call = async (save: boolean) => {
+    setBusy(save ? 'save' : 'check'); setError('');
+    try {
+      const r = await importNotionClientsAction(save);
+      if (r.ok) setReport(r.report); else { setReport(null); setError(r.error); }
+    } catch {
+      setError('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    }
+    setBusy('');
+  };
+  const n = report ? report.created + report.updated : 0;
+  const catLabel = (c: string) => CATEGORIES.find((x) => x.id === c)?.label ?? c;
+
+  return (
+    <div className="card" aria-live="polite">
+      <h2>노션에서 고객 가져오기 <span className="sub">고객 현황</span></h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        계약 고객을 가져옵니다. 낙찰·환불로 끝난 고객은 빼고, 연결된 통화 기록에서 전화번호와 예산을 보탭니다.
+        노션에는 소득·부채가 없어 0으로 들어가므로, 고객 관리 화면에서 채워야 대출 한도가 맞게 나옵니다.
+        다시 가져와도 앱에서 입력한 소득·부채·동의 여부와 메모 앞부분은 그대로 둡니다.
+      </p>
+      {error && <div className="notice warn" role="alert" style={{ marginTop: 10 }}>{error}</div>}
+      {report && (
+        <>
+          <dl className="kv" style={{ marginTop: 10 }}>
+            <dt>노션 전체</dt><dd>{report.total.toLocaleString()}명</dd>
+            <dt>새로 추가</dt><dd>{report.created.toLocaleString()}명</dd>
+            <dt>이미 있어 갱신</dt><dd>{report.updated.toLocaleString()}명</dd>
+            <dt>건너뜀</dt><dd>{report.skipped.length.toLocaleString()}명</dd>
+          </dl>
+          {report.callsWarning && <div className="notice warn" style={{ marginTop: 10 }}>{report.callsWarning}</div>}
+          {report.saved && <div className="notice" style={{ marginTop: 10 }}>{n.toLocaleString()}명을 저장했습니다. 고객 관리에서 소득·부채와 개인정보 동의를 확인하세요.</div>}
+          {!report.saved && report.sample.length > 0 && (
+            <div className="table-wrap" style={{ marginTop: 10 }}><table className="data">
+              <caption className="small muted" style={{ textAlign: 'left', paddingBottom: 6 }}>저장될 고객 미리보기</caption>
+              <thead><tr><th>이름</th><th>주택</th><th className="r">현금</th><th>지역</th><th>종류</th><th>연락처</th><th>확인 필요</th></tr></thead>
+              <tbody>{report.sample.map((x, i) => (
+                <tr key={i}>
+                  <td>{x.name}</td>
+                  <td>{HOUSE_STATUS[x.houseStatus]}</td>
+                  <td className="r num">{x.cash ? won(x.cash) : '없음'}</td>
+                  <td>{x.prefSido.join(', ') || '없음'}</td>
+                  <td>{x.prefCats.map(catLabel).join(', ') || '없음'}</td>
+                  <td>{x.phone ? '있음' : '없음'}</td>
+                  <td className="small">{x.needs.join(', ')}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+          {report.skipped.length > 0 && (
+            <details style={{ marginTop: 10 }}>
+              <summary className="small">건너뛴 {report.skipped.length.toLocaleString()}명 보기</summary>
+              <div className="table-wrap" style={{ marginTop: 8 }}><table className="data">
+                <thead><tr><th>이름</th><th>이유</th></tr></thead>
+                <tbody>{report.skipped.map((e, i) => <tr key={i}><td>{e.name}</td><td>{e.message}</td></tr>)}</tbody>
+              </table></div>
+            </details>
+          )}
+        </>
+      )}
+      <div className="form-actions" style={{ marginTop: 12 }}>
+        {!report?.saved && <button className={n > 0 ? 'btn btn-outline' : 'btn'} disabled={!!busy} onClick={() => call(false)}>{busy === 'check' ? '노션 읽는 중' : report ? '다시 확인' : '노션 확인'}</button>}
+        {report && !report.saved && n > 0 && <button className="btn" disabled={!!busy} onClick={() => call(true)}>{busy === 'save' ? '저장 중' : `${n.toLocaleString()}명 저장`}</button>}
       </div>
     </div>
   );

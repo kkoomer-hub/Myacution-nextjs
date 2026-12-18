@@ -16,6 +16,7 @@ Node.js 20.9 이상이 필요하다.
    |---|---|
    | [supabase/migrations/001_core.sql](supabase/migrations/001_core.sql) | 지금 화면이 쓰는 테이블 8개와 권한 회수. **필수** |
    | [supabase/migrations/002_business.sql](supabase/migrations/002_business.sql) | 계약·입찰·수수료 등 7개. 아직 화면이 없다. 미리 만들어도 된다 |
+   | [supabase/migrations/003_client_notion.sql](supabase/migrations/003_client_notion.sql) | 노션 「고객」 DB에서 가져온 고객을 알아보는 칸 1개. 노션 고객 가져오기를 쓰려면 **필수** |
    | [supabase/migrations/999_check.sql](supabase/migrations/999_check.sql) | 확인용 조회. 외부 권한과 트리거가 0줄이어야 한다 |
 
    Supabase 화면에 "RLS 꺼짐" 경고가 보이는 것은 정상이다. 대신 001이 외부용 역할(anon, authenticated)의 권한을 회수한다.

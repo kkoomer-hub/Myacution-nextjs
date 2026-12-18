@@ -48,7 +48,9 @@ function plain(p: NotionProp): Cell {
     case 'select': case 'status': return (v as { name: string } | null)?.name ?? null;
     case 'number': return v as number | null;
     case 'date': return (v as { start: string } | null)?.start ?? null;
-    case 'url': return v as string | null;
+    case 'url': case 'phone_number': case 'email': return v as string | null;
+    case 'multi_select': return (v as { name: string }[]).map((x) => x.name).join(',') || null;
+    case 'relation': return (v as { id: string }[]).map((x) => x.id).join(',') || null; // 연결된 페이지 id, 쉼표로 구분
     default: return null;
   }
 }
@@ -77,13 +79,17 @@ async function notion(path: string, body: unknown): Promise<Record<string, unkno
 
 /** 데이터 소스의 모든 줄을 읽는다 (한 번에 100줄, 노션 제한인 초당 3회를 넘지 않게) */
 async function readAll(): Promise<NotionRow[]> {
-  const id = env('NOTION_DATA_SOURCE_ID').trim();
-  const rows: NotionRow[] = [];
+  return (await readDataSource(env('NOTION_DATA_SOURCE_ID').trim())).map((p) => p.row);
+}
+
+/** 아무 데이터 소스나 끝까지 읽는다. 페이지 id도 함께 돌려준다 (다시 가져올 때 같은 줄을 찾으려고) */
+export async function readDataSource(id: string): Promise<{ pageId: string; row: NotionRow }[]> {
+  const rows: { pageId: string; row: NotionRow }[] = [];
   let cursor: string | undefined;
   do {
     const r = await notion(`data_sources/${encodeURIComponent(id)}/query`, { page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
-    for (const page of r.results as { properties: Record<string, NotionProp> }[]) {
-      rows.push(Object.fromEntries(Object.entries(page.properties).map(([k, p]) => [k, plain(p)])));
+    for (const page of r.results as { id: string; properties: Record<string, NotionProp> }[]) {
+      rows.push({ pageId: page.id, row: Object.fromEntries(Object.entries(page.properties).map(([k, p]) => [k, plain(p)])) });
     }
     cursor = r.has_more ? String(r.next_cursor) : undefined;
     if (cursor) await new Promise((res) => setTimeout(res, 350));

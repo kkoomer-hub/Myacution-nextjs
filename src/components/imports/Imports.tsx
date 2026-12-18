@@ -196,16 +196,17 @@ function NotionImport() {
   );
 }
 
-/** 노션 「고객」 DB에서 계약 고객 가져오기: 먼저 확인하고, 인원을 본 뒤 저장한다 */
+/** 노션 「고객」 DB에서 계약 고객(과 상담 고객) 가져오기: 먼저 확인하고, 인원을 본 뒤 저장한다 */
 function NotionClientImport() {
   const [report, setReport] = useState<NotionClientReport | null>(null);
+  const [prospects, setProspects] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'check' | 'save'>('');
 
   const call = async (save: boolean) => {
     setBusy(save ? 'save' : 'check'); setError('');
     try {
-      const r = await importNotionClientsAction(save);
+      const r = await importNotionClientsAction(save, prospects);
       if (r.ok) setReport(r.report); else { setReport(null); setError(r.error); }
     } catch {
       setError('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
@@ -223,11 +224,16 @@ function NotionClientImport() {
         노션에는 소득·부채가 없어 0으로 들어가므로, 고객 관리 화면에서 채워야 대출 한도가 맞게 나옵니다.
         다시 가져와도 앱에서 입력한 소득·부채·동의 여부와 메모 앞부분은 그대로 둡니다.
       </p>
+      <label className="check" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={prospects} disabled={!!busy} onChange={(e) => { setProspects(e.target.checked); setReport(null); }} />
+        상담 고객도 가져오기 (고객 요구사항 DB에서 계약 고객과 연결되지 않은 통화 기록. 시험용 줄과 같은 전화번호는 뺍니다)
+      </label>
       {error && <div className="notice warn" role="alert" style={{ marginTop: 10 }}>{error}</div>}
       {report && (
         <>
           <dl className="kv" style={{ marginTop: 10 }}>
-            <dt>노션 전체</dt><dd>{report.total.toLocaleString()}명</dd>
+            <dt>계약 고객</dt><dd>{report.contractCount.toLocaleString()}명</dd>
+            {report.prospects && <><dt>상담 고객</dt><dd>{report.prospectCount.toLocaleString()}명</dd></>}
             <dt>새로 추가</dt><dd>{report.created.toLocaleString()}명</dd>
             <dt>이미 있어 갱신</dt><dd>{report.updated.toLocaleString()}명</dd>
             <dt>건너뜀</dt><dd>{report.skipped.length.toLocaleString()}명</dd>
@@ -237,9 +243,10 @@ function NotionClientImport() {
           {!report.saved && report.sample.length > 0 && (
             <div className="table-wrap" style={{ marginTop: 10 }}><table className="data">
               <caption className="small muted" style={{ textAlign: 'left', paddingBottom: 6 }}>저장될 고객 미리보기</caption>
-              <thead><tr><th>이름</th><th>주택</th><th className="r">현금</th><th>지역</th><th>종류</th><th>연락처</th><th>확인 필요</th></tr></thead>
+              <thead><tr><th>구분</th><th>이름</th><th>주택</th><th className="r">현금</th><th>지역</th><th>종류</th><th>연락처</th><th>확인 필요</th></tr></thead>
               <tbody>{report.sample.map((x, i) => (
                 <tr key={i}>
+                  <td>{x.kind}</td>
                   <td>{x.name}</td>
                   <td>{HOUSE_STATUS[x.houseStatus]}</td>
                   <td className="r num">{x.cash ? won(x.cash) : '없음'}</td>

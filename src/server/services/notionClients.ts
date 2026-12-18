@@ -7,6 +7,8 @@ import 'server-only';
    - 노션에는 소득·부채가 없다. 새 고객은 0으로 넣고 "확인 필요"로 표시한다.
      다시 가져와도 소득·부채·동의 여부처럼 앱에서 직접 입력하는 값은 건드리지 않는다.
    - 낙찰·환불로 끝난 고객은 가져오지 않는다.
+   - 상담 고객: 「고객 요구사항 DB」에서 계약 고객과 연결되지 않은 줄도 가져올 수 있다.
+     이름에 (평가)·(테스트)가 붙은 시험용 줄과, 같은 전화번호의 중복 줄은 뺀다.
    ========================================================= */
 import { randomUUID } from 'node:crypto';
 import type { Cat, HouseStatus } from '@/lib/types';
@@ -26,8 +28,13 @@ export interface NotionClientReport {
   skipped: { name: string; message: string }[];
   callsLinked: boolean; // 「고객 요구사항 DB」를 읽었는지
   callsWarning: string;
-  sample: { name: string; houseStatus: HouseStatus; cash: number; prefSido: string[]; prefCats: Cat[]; phone: boolean; needs: string[] }[];
+  prospects: boolean;   // 상담 고객도 포함했는지
+  contractCount: number; // 저장 대상 중 계약 고객
+  prospectCount: number; // 저장 대상 중 상담 고객
+  sample: { kind: ClientKind; name: string; houseStatus: HouseStatus; cash: number; prefSido: string[]; prefCats: Cat[]; phone: boolean; needs: string[] }[];
 }
+
+export type ClientKind = '계약' | '상담';
 
 /** 노션에서 가져온 내용이 메모의 어디서부터인지 알리는 표시. 그 앞은 앱에서 쓴 메모라 다시 가져와도 남긴다. */
 export const NOTE_MARK = '[노션]';
@@ -157,34 +164,118 @@ async function readCalls(): Promise<{ byId: Map<string, NotionRow>; warning: str
   }
 }
 
-/** save=false 면 검사만 한다 */
-export async function importNotionClients(save: boolean): Promise<NotionClientReport> {
+/* ---------- 상담 고객 (「고객 요구사항 DB」) ---------- */
+
+/** 이름에 이런 꼬리표가 붙은 줄은 시험용이다 */
+const TEST_NAME = /\((평가|테스트\d*|샘플|test\d*)\)/i;
+const phoneKey = (p: string) => p.replace(/\D/g, '');
+const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}…` : t);
+
+/** 「고객 요구사항 DB」 한 줄을 상담 고객으로 바꾼다 */
+export function prospectOf(r: NotionRow): ParsedClient {
+  const name = text(r['고객명']);
+  if (!name) throw new Error('고객명이 비어 있습니다');
+  if (TEST_NAME.test(name)) throw new Error('시험용 줄입니다');
+
+  const needs = ['소득·부채', '주택 수·대출 구분', '보유 현금'];
+  const sel = text(r['시도']);
+  const area = text(r['시군구']);
+  const prefSido = [...new Set([...(sel && sel !== '기타' ? [sel] : []), ...sidoOf(area)])];
+  if (!prefSido.length) needs.push('희망 지역');
+  const prefGu = area.split(/[,·/]/).map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  const prefCats = catsOf(list(r['물건종류']));
+  if (!prefCats.length) needs.push('물건 종류');
+  const lo = numOrNull(r['예산_최소_만원']), hi = numOrNull(r['예산_최대_만원']);
+  const priceMax = hi && hi > 0 ? Math.round(hi * 10000) : null;
+  const pyLo = numOrNull(r['평수_최소']), pyHi = numOrNull(r['평수_최대']);
+  const lastCall = text(r['마지막통화일']).slice(0, 10);
+  const moveBy = text(r['희망입주시한']).slice(0, 10);
+
+  const range = (a: number | null, b: number | null, unit: string) =>
+    a && b ? `${a.toLocaleString()}~${b.toLocaleString()}${unit}` : a ? `${a.toLocaleString()}${unit} 이상` : b ? `${b.toLocaleString()}${unit} 이하` : '';
+  const parts = [
+    '상담 고객(계약 전)',
+    text(r['상태']) && `상태 ${text(r['상태'])}`,
+    lastCall && `마지막 통화 ${lastCall}`,
+    area && `지역 ${area}`,
+    range(lo, hi, '만원') && `예산 ${range(lo, hi, '만원')}`,
+    range(pyLo, pyHi, '평') && `평수 ${range(pyLo, pyHi, '평')}`,
+    moveBy && `희망 입주 ${moveBy}`,
+    text(r['기타조건']) && `조건 ${cut(text(r['기타조건']), 300)}`,
+    text(r['통화요약']) && `통화 요약 ${cut(text(r['통화요약']), 400)}`,
+    `확인 필요: ${needs.join(', ')}`,
+    `(${todayKst()} 가져옴)`,
+  ].filter(Boolean).map((x) => String(x).replace(/\s*\n+\s*/g, ' '));
+
+  return {
+    name: name.slice(0, 50), stage: '', houseStatus: null, cash: null, residence: null,
+    prefSido, prefGu, prefCats, priceMax, phone: text(r['전화번호']), status: 'active',
+    notionNote: `${NOTE_MARK} ${parts.join(' · ')}`, needs,
+  };
+}
+
+/* ---------- 가져오기 ---------- */
+
+type Item = { kind: ClientKind; pageId: string; v: ParsedClient; old?: ClientRow };
+
+/**
+ * save=false 면 검사만 한다.
+ * prospects=true 면 계약 고객과 연결되지 않은 통화 기록(상담 고객)도 가져온다.
+ */
+export async function importNotionClients(save: boolean, prospects = false): Promise<NotionClientReport> {
   const clientsId = optionalEnv('NOTION_CLIENTS_DATA_SOURCE_ID')?.trim();
   if (!clientsId) throw new UserError('환경변수 NOTION_CLIENTS_DATA_SOURCE_ID(노션 「고객」 DB의 데이터 소스 ID)가 없습니다. 내 컴퓨터는 .env.local, 운영 사이트는 Vercel 환경변수에 넣고 다시 배포하세요.');
   const pages = await readDataSource(clientsId);
   const calls = await readCalls();
   const rep: NotionClientReport = {
     saved: false, total: pages.length, created: 0, updated: 0, skipped: [],
-    callsLinked: !calls.warning, callsWarning: calls.warning, sample: [],
+    callsLinked: !calls.warning, callsWarning: calls.warning, prospects: prospects && !calls.warning,
+    contractCount: 0, prospectCount: 0, sample: [],
   };
 
   const existing = await clientsRepo.listClients();
   const byPage = new Map(existing.filter((c) => c.notion_page_id).map((c) => [bareId(c.notion_page_id!), c]));
+  const skip = (name: string, e: unknown) => rep.skipped.push({ name: name || '(이름 없음)', message: e instanceof Error ? e.message : String(e) });
 
-  const items: { pageId: string; v: ParsedClient; old?: ClientRow }[] = [];
+  // 1) 계약 고객
+  const items: Item[] = [];
+  const linkedCalls = new Set<string>(); // 계약 고객과 연결된 통화 기록 (끝난 고객 것도 포함)
   for (const { pageId, row } of pages) {
+    const ids = list(row['통화 요구사항']).map(bareId);
+    ids.forEach((id) => linkedCalls.add(id));
     try {
-      const linked = list(row['통화 요구사항']).map((id) => calls.byId.get(bareId(id))).filter((x): x is NotionRow => !!x);
-      const v = notionClientOf(row, linked);
-      items.push({ pageId: bareId(pageId), v, old: byPage.get(bareId(pageId)) });
+      const linked = ids.map((id) => calls.byId.get(id)).filter((x): x is NotionRow => !!x);
+      items.push({ kind: '계약', pageId: bareId(pageId), v: notionClientOf(row, linked), old: byPage.get(bareId(pageId)) });
     } catch (e) {
-      rep.skipped.push({ name: text(row['이름']) || '(이름 없음)', message: e instanceof Error ? e.message : String(e) });
+      skip(text(row['이름']), e);
     }
   }
+
+  // 2) 상담 고객: 계약 고객과 연결되지 않은 통화 기록. 같은 전화번호는 마지막 통화가 최근인 한 줄만.
+  if (rep.prospects) {
+    const phones = new Set(items.map((x) => phoneKey(x.v.phone)).filter(Boolean));
+    const rows = [...calls.byId.entries()]
+      .filter(([id]) => !linkedCalls.has(id))
+      .sort(([, a], [, b]) => text(b['마지막통화일']).localeCompare(text(a['마지막통화일'])));
+    for (const [id, row] of rows) {
+      try {
+        const v = prospectOf(row);
+        const key = phoneKey(v.phone);
+        if (key && phones.has(key)) throw new Error('같은 전화번호의 고객을 이미 가져옵니다');
+        if (key) phones.add(key);
+        items.push({ kind: '상담', pageId: id, v, old: byPage.get(id) });
+      } catch (e) {
+        skip(text(row['고객명']), e);
+      }
+    }
+  }
+
   rep.created = items.filter((x) => !x.old).length;
   rep.updated = items.length - rep.created;
-  rep.sample = items.slice(0, 30).map(({ v }) => ({
-    name: v.name, houseStatus: v.houseStatus ?? 'general', cash: v.cash ?? 0,
+  rep.contractCount = items.filter((x) => x.kind === '계약').length;
+  rep.prospectCount = items.length - rep.contractCount;
+  rep.sample = items.map(({ kind, v }) => ({
+    kind, name: v.name, houseStatus: v.houseStatus ?? 'general', cash: v.cash ?? 0,
     prefSido: v.prefSido, prefCats: v.prefCats, phone: !!v.phone, needs: v.needs,
   }));
   if (!save || !items.length) return rep;

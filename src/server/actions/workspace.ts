@@ -112,11 +112,11 @@ export async function importNotionAction(save: boolean): Promise<Result<{ report
   });
 }
 
-/** 노션 「고객」 DB에서 계약 고객 가져오기. save=false 면 검사만 한다. */
-export async function importNotionClientsAction(save: boolean): Promise<Result<{ report: NotionClientReport }>> {
+/** 노션 「고객」 DB에서 계약 고객(prospects=true 면 상담 고객도) 가져오기. save=false 면 검사만 한다. */
+export async function importNotionClientsAction(save: boolean, prospects = false): Promise<Result<{ report: NotionClientReport }>> {
   await requireUser();
   return run(async () => {
-    const report = await importNotionClients(!!save);
+    const report = await importNotionClients(!!save, !!prospects);
     if (report.saved) refresh();
     return { report };
   });

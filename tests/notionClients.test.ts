@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
 import type { NotionRow } from '@/server/services/notion';
-import { catsOf, importNotionClients, mergeNote, notionClientOf, sidoOf } from '@/server/services/notionClients';
+import { catsOf, importNotionClients, mergeNote, notionClientOf, prospectOf, sidoOf } from '@/server/services/notionClients';
 import * as clientsRepo from '@/server/repositories/clients';
 import * as clients from '@/server/services/clients';
 import { decryptOrEmpty } from '@/server/crypto';
@@ -142,5 +142,57 @@ describe('노션 고객 가져오기', () => {
   it('고객 DB ID가 없으면 무엇을 넣을지 알려 준다', async () => {
     delete process.env.NOTION_CLIENTS_DATA_SOURCE_ID;
     await expect(importNotionClients(false)).rejects.toThrow('NOTION_CLIENTS_DATA_SOURCE_ID');
+  });
+});
+
+describe('상담 고객 가져오기', () => {
+  const clientPages = [
+    page('aaaa-1', { 이름: '김고객', 단계: '계약만', '통화 요구사항': ['cccc-1'] }),
+    page('aaaa-2', { 이름: '끝난고객', 단계: '낙찰', '통화 요구사항': ['cccc-2'] }),
+  ];
+  const callPages = [
+    page('cccc1', { 고객명: '김고객', 전화번호: '010-0000-1111' }),             // 계약 고객과 연결됨
+    page('cccc2', { 고객명: '끝난고객', 전화번호: '010-0000-2222' }),           // 끝난 계약 고객과 연결됨
+    page('dddd1', { 고객명: '최상담', 시도: '경기', 시군구: '영등포 / 성남 중원', 물건종류: ['빌라'], 전화번호: '010-3333-4444', 예산_최소_만원: 40000, 예산_최대_만원: 50000, 마지막통화일: '2026-10-20', 통화요약: '빌라 문의' }),
+    page('dddd2', { 고객명: '최상담', 전화번호: '01033334444', 마지막통화일: '2026-09-01' }), // 같은 전화번호, 더 오래됨
+    page('dddd3', { 고객명: '김평가(평가)', 전화번호: '010-9999-0000' }),
+    page('dddd4', { 고객명: '홍길동(테스트3)' }),
+    page('dddd5', { 고객명: '정연락(010-0000-1111 저장명)', 전화번호: '010 0000 1111' }), // 계약 고객과 같은 번호
+  ];
+
+  it('통화 기록 한 줄을 상담 고객으로 바꾼다', () => {
+    const v = prospectOf({ 고객명: '최상담', 시도: '기타', 시군구: '영등포 / 성남 중원', 물건종류: '빌라,상가', 예산_최대_만원: 50000, 평수_최소: 30 });
+    expect(v).toMatchObject({ houseStatus: null, cash: null, prefSido: ['서울', '경기'], prefCats: ['villa', 'shop'], priceMax: 500000000, status: 'active' });
+    expect(v.notionNote).toContain('[노션] 상담 고객(계약 전)');
+    expect(v.notionNote).toContain('예산 50,000만원 이하');
+    expect(v.notionNote).toContain('평수 30평 이상');
+    expect(() => prospectOf({ 고객명: '김평가(평가)' })).toThrow('시험용');
+    expect(() => prospectOf({ 고객명: '이름(테스트12)' })).toThrow('시험용');
+  });
+
+  it('끄면 계약 고객만, 켜면 연결되지 않은 상담 고객도 가져온다', async () => {
+    fakeNotion(clientPages, callPages);
+    const off = await importNotionClients(false, false);
+    expect(off).toMatchObject({ contractCount: 1, prospectCount: 0, prospects: false });
+
+    const on = await importNotionClients(false, true);
+    expect(on).toMatchObject({ contractCount: 1, prospectCount: 1, created: 2 });
+    expect(on.sample.map((x) => [x.kind, x.name])).toEqual([['계약', '김고객'], ['상담', '최상담']]);
+    const reasons = Object.fromEntries(on.skipped.map((x) => [x.name, x.message]));
+    expect(reasons['김평가(평가)']).toBe('시험용 줄입니다');
+    expect(reasons['홍길동(테스트3)']).toBe('시험용 줄입니다');
+    expect(reasons['정연락(010-0000-1111 저장명)']).toBe('같은 전화번호의 고객을 이미 가져옵니다');
+    expect(on.skipped.filter((x) => x.name === '최상담')).toHaveLength(1); // 오래된 중복 줄
+  });
+
+  it('상담 고객을 저장하고, 다시 가져와도 중복되지 않는다', async () => {
+    fakeNotion(clientPages, callPages);
+    await importNotionClients(true, true);
+    await importNotionClients(true, true);
+    const rows = await clientsRepo.listClients();
+    expect(rows).toHaveLength(2);
+    const p = rows.find((r) => r.name === '최상담')!;
+    expect(p).toMatchObject({ notion_page_id: 'dddd1', price_max: 500000000, pref_sido: ['경기', '서울'] });
+    expect(decryptOrEmpty(p.phone_enc)).toBe('010-3333-4444');
   });
 });

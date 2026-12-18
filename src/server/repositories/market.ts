@@ -25,29 +25,31 @@ export interface TradeScope {
   jibun: string | null; complexLike: string | null;
 }
 
+/** 한 번에 묶어 읽을 범위 수 (주소 길이 제한 안쪽으로) */
+const SCOPES_PER_QUERY = 20;
+
 /**
  * 이 범위들의 실거래만 읽는다 (화면을 열 때 전체를 읽지 않도록).
- * 시도·구·동을 모두 조건에 넣어야 색인(market_trades_lookup_idx)을 탄다. 동 하나씩 몇 개씩 나란히 읽는다.
+ * 범위마다 시도·구·동을 모두 조건에 넣어 색인(market_trades_lookup_idx)을 타게 하고,
+ * 범위 여럿을 한 번의 조회로 묶는다 (조회 횟수가 많으면 왕복 시간만큼 느려진다).
  */
 export async function listTradesIn(scopes: TradeScope[]): Promise<TradeRow[]> {
+  const conds = scopes.flatMap((s) => {
+    const or = [
+      ...(s.jibun ? [{ col: 'jibun', eq: s.jibun }] : []),
+      ...(s.complexLike ? [{ col: 'complex', like: s.complexLike }] : []),
+    ];
+    return or.length ? [{
+      eq: { sido: s.sido, gu: s.gu, dong: s.dong, cat: s.cat },
+      between: { col: 'area_m2', min: s.minArea, max: s.maxArea },
+      or,
+    }] : [];
+  });
+  const batches: (typeof conds)[] = [];
+  for (let i = 0; i < conds.length; i += SCOPES_PER_QUERY) batches.push(conds.slice(i, i + SCOPES_PER_QUERY));
   const out = new Map<string, TradeRow>(); // 범위가 겹치면 같은 거래가 두 번 올 수 있다
-  const queue = [...scopes];
-  const worker = async () => {
-    for (let s = queue.shift(); s; s = queue.shift()) {
-      const or = [
-        ...(s.jibun ? [{ col: 'jibun', eq: s.jibun }] : []),
-        ...(s.complexLike ? [{ col: 'complex', like: s.complexLike }] : []),
-      ];
-      if (!or.length) continue;
-      const rows = await db().select('market_trades', 'trade_key', {
-        eq: { sido: s.sido, gu: s.gu, dong: s.dong, cat: s.cat },
-        between: { col: 'area_m2', min: s.minArea, max: s.maxArea },
-        or,
-      });
-      (rows as unknown as TradeRow[]).forEach((t) => out.set(t.trade_key, t));
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(16, queue.length) }, worker));
+  const lists = await Promise.all(batches.map((anyOf) => db().select('market_trades', 'trade_key', { anyOf })));
+  lists.forEach((rows) => (rows as unknown as TradeRow[]).forEach((t) => out.set(t.trade_key, t)));
   return [...out.values()];
 }
 export async function upsertTrades(rows: TradeRow[]): Promise<void> {

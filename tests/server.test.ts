@@ -209,6 +209,10 @@ describe('저장소 조건', () => {
       or: [{ col: 'jibun', eq: '22' }, { col: 'complex', like: '래*미*안*퍼*스*티*지*' }],
     });
     expect(got.map((r) => r.trade_key)).toEqual(['a', 'b']);
+    const any = await db().select('scratch_or', 'trade_key', {
+      anyOf: [{ eq: { jibun: '9' }, between: { col: 'area_m2', min: 59, max: 61 } }, { eq: { complex: '다른단지', jibun: '22' } }],
+    });
+    expect(any.map((r) => r.trade_key)).toEqual(['b', 'd']);
   });
 });
 

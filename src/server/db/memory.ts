@@ -19,6 +19,7 @@ function matches(row: Row, where?: Where): boolean {
     const v = Number(row[where.between.col]);
     if (!(v >= where.between.min && v <= where.between.max)) return false;
   }
+  if (where?.anyOf && !where.anyOf.some((w) => matches(row, w))) return false;
   return true;
 }
 

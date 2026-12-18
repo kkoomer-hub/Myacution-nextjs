@@ -13,6 +13,8 @@ export interface Where {
   between?: { col: string; min: number; max: number };
   /** 이 중 하나라도 맞는 줄. eq: 같은 값, like: 대소문자 무시 패턴 (*는 아무 글자 0개 이상) */
   or?: ({ col: string; eq: string } | { col: string; like: string })[];
+  /** 이 조건 묶음 중 하나라도 맞는 줄 (묶음 안의 eq·between·or는 모두 맞아야 한다). 여러 번 읽을 것을 한 번에 읽을 때 */
+  anyOf?: Pick<Where, 'eq' | 'between' | 'or'>[];
 }
 
 export interface Driver {

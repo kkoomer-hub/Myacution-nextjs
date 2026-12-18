@@ -1,11 +1,13 @@
 import 'server-only';
+import { UserError } from './services/errors';
 /* =========================================================
    env.ts — 서버 환경변수를 읽는 곳. 값이 없으면 무엇이 빠졌는지 알려 준다.
    ========================================================= */
 
 export function env(name: string): string {
   const v = process.env[name];
-  if (!v) throw new Error(`환경변수 ${name} 이(가) 없습니다. .env.local 또는 배포 환경에 넣어 주세요.`);
+  // 화면에 그대로 보여 준다 (값이 아니라 이름만 나오므로 안전하다)
+  if (!v) throw new UserError(`환경변수 ${name} 이(가) 없습니다. 내 컴퓨터는 .env.local, 운영 사이트는 Vercel 환경변수에 넣고 다시 배포하세요.`);
   return v;
 }
 

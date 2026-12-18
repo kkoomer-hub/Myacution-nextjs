@@ -239,3 +239,12 @@ describe('고객과 설정', () => {
     expect(todayKst(new Date('2026-12-17T14:59:00Z'))).toBe('2026-12-17');
   });
 });
+
+describe('환경변수가 빠졌을 때', () => {
+  it('화면에 어떤 값이 빠졌는지 그대로 보여 준다', async () => {
+    const { env } = await import('@/server/env');
+    const { run } = await import('@/server/services/errors');
+    const r = await run(async () => { env('AW_TEST_MISSING_VALUE'); return {}; });
+    expect(r).toEqual({ ok: false, error: expect.stringContaining('AW_TEST_MISSING_VALUE') });
+  });
+});

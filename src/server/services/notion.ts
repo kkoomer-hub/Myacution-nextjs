@@ -69,7 +69,7 @@ async function notion(path: string, body: unknown): Promise<Record<string, unkno
     }
     const json = await res.json() as Record<string, unknown>;
     if (!res.ok) {
-      if (res.status === 401) throw new UserError('노션 토큰이 올바르지 않습니다. .env.local 의 NOTION_TOKEN 을 확인하세요.');
+      if (res.status === 401) throw new UserError('노션 토큰이 올바르지 않습니다. NOTION_TOKEN 값을 확인하세요 (내 컴퓨터는 .env.local, 운영 사이트는 Vercel 환경변수).');
       if (res.status === 404) throw new UserError('노션 DB를 찾지 못했습니다. DB의 「… → 연결」에 통합이 추가되어 있는지 확인하세요.');
       throw new UserError(`노션 오류: ${String(json.message ?? res.status)}`);
     }

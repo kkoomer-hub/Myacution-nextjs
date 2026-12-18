@@ -160,7 +160,7 @@ async function readCalls(): Promise<{ byId: Map<string, NotionRow>; warning: str
 /** save=false 면 검사만 한다 */
 export async function importNotionClients(save: boolean): Promise<NotionClientReport> {
   const clientsId = optionalEnv('NOTION_CLIENTS_DATA_SOURCE_ID')?.trim();
-  if (!clientsId) throw new UserError('.env.local 에 NOTION_CLIENTS_DATA_SOURCE_ID(노션 「고객」 DB의 데이터 소스 ID)를 넣어 주세요.');
+  if (!clientsId) throw new UserError('환경변수 NOTION_CLIENTS_DATA_SOURCE_ID(노션 「고객」 DB의 데이터 소스 ID)가 없습니다. 내 컴퓨터는 .env.local, 운영 사이트는 Vercel 환경변수에 넣고 다시 배포하세요.');
   const pages = await readDataSource(clientsId);
   const calls = await readCalls();
   const rep: NotionClientReport = {

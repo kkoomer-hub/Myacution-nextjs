@@ -6,7 +6,7 @@
 import { ChevronDown, ChevronUp, Map as MapIcon, Star, Table2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CATEGORIES } from '@/lib/config';
 import { VERDICT } from '@/lib/engine/screen';
 import { dateLabel, pct, pyeong, won } from '@/lib/format';
@@ -25,8 +25,12 @@ interface Col {
   cell: (a: Analysis) => ReactNode;
 }
 
+/** 표에 한 번에 그리는 행 수. 수백 행을 한꺼번에 그리면 화면이 몇 초씩 멈춘다 */
+const PAGE_ROWS = 100;
+
 export default function PropertyList() {
   const router = useRouter();
+  const [rows, setRows] = useState(PAGE_ROWS);
   const d = useApp();
   const isOn = useModule();
   const client = useActiveClient();
@@ -213,7 +217,7 @@ export default function PropertyList() {
             </tr>
           </thead>
           <tbody>
-            {filtered.length ? filtered.map((a) => (
+            {filtered.length ? filtered.slice(0, rows).map((a) => (
               <tr
                 key={a.p.id}
                 className={`clickable ${a.verdict === 'exclude' ? 'excluded' : ''}`}
@@ -226,6 +230,13 @@ export default function PropertyList() {
             )}
           </tbody>
         </table>
+        {filtered.length > rows && (
+          <div className="list-more">
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setRows(rows + PAGE_ROWS)}>
+              {Math.min(PAGE_ROWS, filtered.length - rows)}건 더 보기 <span className="muted">({rows}/{filtered.length})</span>
+            </button>
+          </div>
+        )}
       </div>
       )}
     </>

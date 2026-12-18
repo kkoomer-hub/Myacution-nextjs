@@ -6,10 +6,11 @@
    ========================================================= */
 import { won } from '../format';
 import type {
-  Analysis, Client, Comp, Config, EstimateResult, Gate, MarketResult, Property, Score, Verdict,
+  Analysis, Client, Comp, Config, EstimateResult, Gate, MarketResult, Property, Score, TenantResult, Verdict,
 } from '../types';
 import { breakEven, costs, estimate, market } from './estimate';
 import { cashNeed, limit, maxBid } from './loan';
+import { TENANT_RIGHT, tenantCheck } from './tenant';
 
 export const VERDICT: Record<Verdict, { label: string; rank: number }> = {
   pass: { label: '통과', rank: 0 },
@@ -18,21 +19,36 @@ export const VERDICT: Record<Verdict, { label: string; rank: number }> = {
   exclude: { label: '배제', rank: 3 },
 };
 
-function gateRights(p: Property, cfg: Config): Gate {
+function gateRights(p: Property, cfg: Config, bid: number): { gate: Gate; tenant?: TenantResult } {
   const out: Gate = { name: '권리', verdict: 'pass', reasons: [], cautions: [], checks: [...(p.checks || [])] };
+  let tenant: TenantResult | undefined;
   p.rights.forEach((code) => {
     const cls = cfg.rights[code] || 'caution';
+    // 대항력 임차인: 임차인 정보가 있는 실제 물건은 배당을 계산해 판정한다 (설정이 '주의'일 때)
+    if (code === TENANT_RIGHT && cls === 'caution' && p.tenantInfo) {
+      tenant = tenantCheck(p.tenantInfo, bid);
+      if (tenant.status === 'exclude') out.reasons.push(`${code} — 보증금 ${won(tenant.assumed)} 인수 예상 (낙찰가 ${won(bid)} 기준)`);
+      else if (tenant.status === 'check') out.checks.push(`${code} — ${tenant.missing.join(', ')} 미확인`);
+      else out.notes = [...(out.notes || []), `${code} — 낙찰가 ${won(bid)} 기준 보증금 전액 배당 예상`];
+      return;
+    }
     if (cls === 'exclude') out.reasons.push(`${code} — 즉시 배제 항목`);
     else if (cls === 'caution') out.cautions.push(code);
   });
   if (out.reasons.length) out.verdict = 'exclude';
   else if (out.checks.length) out.verdict = 'check';
   else if (out.cautions.length) out.verdict = 'caution';
-  return out;
+  return { gate: out, tenant };
 }
 
 function gatePrice(p: Property, mkt: MarketResult, est: EstimateResult, totalCost: number, cfg: Config): Gate {
   const out: Gate = { name: '가격', verdict: 'pass', reasons: [], cautions: [], checks: [] };
+  if (!mkt.value && p.tradesUnknown) {
+    // 실제 물건: 실거래를 아직 연결하지 못한 것은 '0건'이 아니라 '모름'이다
+    out.verdict = 'check';
+    out.checks.push('시세 미확인 — 연결된 실거래가 없음 (실거래를 올리거나 시세를 직접 입력)');
+    return out;
+  }
   if (!mkt.value) {
     out.verdict = 'exclude';
     out.reasons.push('시세 검증 불가 — 최근 12개월 동일단지·동일평형 실거래 0건');
@@ -98,7 +114,7 @@ export function analyze(p: Property, client: Client | null, cfg: Config, comps: 
   const est = estimate(p, comps, mkt.value, cfg);
   const bid = est.ok ? est.plans[0].bid : p.minPrice;
   const cost = costs(p, bid, cfg);
-  const g1 = gateRights(p, cfg);
+  const { gate: g1, tenant } = gateRights(p, cfg, bid);
   const g2 = gatePrice(p, mkt, est, cost.total, cfg);
   const g3 = gateFunds(p, client, bid, mkt, cfg);
   const gates: [Gate, Gate, Gate] = [g1, g2, g3];
@@ -110,5 +126,6 @@ export function analyze(p: Property, client: Client | null, cfg: Config, comps: 
     am: mkt.value ? p.appraisal / mkt.value : null,
     discount: mkt.value && est.ok ? 1 - est.plans[0].bid / mkt.value : null,
     breakEven: breakEven(p, mkt.value, cfg),
+    ...(tenant ? { tenant } : {}),
   };
 }

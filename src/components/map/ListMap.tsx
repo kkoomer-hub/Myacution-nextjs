@@ -6,7 +6,7 @@
    ========================================================= */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { GEO_IS_APPROXIMATE, PROPERTY_GEO } from '@/lib/data/geo';
+import { GEO_IS_APPROXIMATE, geoOf } from '@/lib/data/geo';
 import { VERDICT } from '@/lib/engine/screen';
 import type { Kakao } from '@/lib/kakao';
 import type { Analysis, Verdict } from '@/lib/types';
@@ -50,7 +50,7 @@ export default function ListMap({ items }: { items: Analysis[] }) {
     cl.clear();
     const bounds = new kakao.maps.LatLngBounds();
     const pins = items.flatMap((a) => {
-      const g = PROPERTY_GEO[a.p.id];
+      const g = geoOf(a.p);
       if (!g) return [];
       const pos = new kakao.maps.LatLng(g.lat, g.lng);
       bounds.extend(pos);
@@ -63,7 +63,7 @@ export default function ListMap({ items }: { items: Analysis[] }) {
     box.current?.classList.toggle('map-far', m.getLevel() >= 8);
   }, [status, kakao, items, router]);
 
-  const missing = items.filter((a) => !PROPERTY_GEO[a.p.id]).length;
+  const missing = items.filter((a) => !geoOf(a.p)).length;
 
   return (
     <div className="card" style={{ padding: 12 }}>

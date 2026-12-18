@@ -71,7 +71,7 @@ export function StarButton({ id, style }: { id: string; style?: CSSProperties })
 }
 
 export function Chip({ on, onClick, children, onClass = 'on' }: { on: boolean; onClick: () => void; children: ReactNode; onClass?: string }) {
-  return <button className={`chip ${on ? onClass : ''}`} aria-pressed={on} onClick={onClick}>{children}</button>;
+  return <button type="button" className={`chip ${on ? onClass : ''}`} aria-pressed={on} onClick={onClick}>{children}</button>;
 }
 
 type CommitInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange'> & {

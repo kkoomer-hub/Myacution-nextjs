@@ -104,6 +104,11 @@
 - 여러 개 고르기: `<Chip on onClick>`. 제외 조건은 `onClass="on-bad"`.
 - 켜고 끄기: `label.check` 안의 체크박스.
 - 라벨은 입력칸 위에 12px 흐린 글자(`.field` > `label`).
+- 여러 칸짜리 입력 폼: `.filters` 안에 `.field`를 나란히 놓는다. 한 줄을 다 쓰는 칸은 `.field.wide`. 예: [PropertyForm](src/components/properties/PropertyForm.tsx).
+- 꼭 적어야 하는 칸은 라벨 끝에 ` *`. 금액 칸은 라벨 옆에 `won()`으로 읽은 값을 흐리게 보여 준다.
+- 폼 아래 버튼 줄: `.form-actions` (저장 `.btn`, 취소 `.btn-outline`, 삭제 `.btn-ghost`는 오른쪽 끝).
+- 파일 고르기: 기본 `input[type=file]`. 버튼 모양은 전역으로 걸려 있다.
+- 저장 결과: 화면 저장은 상단바의 "저장 중", 실패는 화면 맨 위 `.notice.warn.save-error`. 폼 안의 오류는 저장 버튼 위 `.notice.warn`(`role="alert"`).
 
 ### 담는 것
 
@@ -119,6 +124,7 @@
 | `.verdict-panel` | 판정 패널 (단계 \| 판정 \| 사유) |
 | `.notice` / `.notice.warn` | 바탕 없는 안내 글. 경고만 주의색 |
 | `.empty` | 내용이 없을 때의 안내 |
+| `.login` > `.card` | 로그인 화면. 가운데 카드 하나 |
 | `.grid` + `.grid-2` / `.grid-3`, `.stack`, `.row` | 배치 |
 
 ### 차트

@@ -20,12 +20,39 @@ export interface Comp {
   gu: string;
   stage: number;
   date: string;
-  am: number; // 감정가÷시세
+  am: number | null; // 감정가÷시세 (모르면 null)
   rate: number; // 낙찰가율 (감정가 대비)
   dong: string;
   complex: string;
   caseNo: string;
 }
+
+/** 대항력 있는 임차인 1명 (매각물건명세서를 보고 입력) */
+export interface Tenant {
+  name: string;
+  moveIn: string | null; // 전입일
+  fixedDate: string | null; // 확정일자
+  noFixedDate: boolean; // 확정일자가 없음을 확인함
+  deposit: number | null; // 보증금
+  claimed: boolean | null; // 배당요구종기 안에 배당요구를 했는지 (모르면 null)
+}
+
+export interface TenantInfo {
+  tenants: Tenant[];
+  claimDeadline: string | null; // 배당요구종기
+  seniorClaims: number | null; // 임차인보다 먼저 배당되는 금액 (집행비용 포함)
+}
+
+/** 임차인 보증금 배당 계산 결과 */
+export interface TenantResult {
+  status: 'pass' | 'check' | 'exclude';
+  missing: string[]; // 모르는 값
+  assumed: number | null; // 낙찰자가 떠안을 금액
+  minSafeBid: number | null; // 이 금액 이상이면 전액 배당
+  bid: number; // 계산에 쓴 낙찰가
+}
+
+export type SpecStatus = 'unchecked' | 'clean' | 'issue' | 'not_open';
 
 export interface Property {
   id: string;
@@ -55,6 +82,24 @@ export interface Property {
   unpaidFee: number;
   eviction: string;
   resale: boolean;
+
+  /* ---- 아래는 DB에서 온 실제 물건에만 있다 (샘플·기존 엔진 대조에는 없음) ---- */
+  itemNo?: number;
+  jibun?: string;
+  dbStatus?: string; // active | sold | closed | unknown
+  /** 수집한 곳의 물건 화면 주소 (예: 마이옥션 상세) */
+  sourceUrl?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  /** 연결된 실거래도, 직접 입력한 시세도 없음 → 배제가 아니라 확인필요 */
+  tradesUnknown?: boolean;
+  /** 대항력 임차인 정보. 있으면 배당 계산으로 판정한다 */
+  tenantInfo?: TenantInfo;
+  specStatus?: SpecStatus;
+  specComment?: string;
+  /** 입력하지 않아 점수에 반영하지 못한 항목 */
+  missing?: string[];
+  reviewVersion?: number;
 }
 
 export interface Client {
@@ -70,6 +115,11 @@ export interface Client {
   residence: boolean;
   nonHousingLoan: number;
   note: string;
+  /* ---- DB에서 온 고객에만 있다 ---- */
+  phone?: string;
+  email?: string;
+  consentAt?: string | null; // 개인정보 수집·이용 동의를 받은 시각
+  version?: number;
 }
 
 export interface TaxBracket { upTo: number; rate: number }
@@ -188,6 +238,8 @@ export interface Gate {
   reasons: string[];
   cautions: string[];
   checks: string[];
+  /** 판정에 영향 없는 안내 (예: 임차인 보증금 전액 배당 예상) */
+  notes?: string[];
   skipped?: boolean;
   loan?: LoanResult;
   need?: number;
@@ -215,8 +267,39 @@ export interface Analysis {
   am: number | null;
   discount: number | null;
   breakEven: number | null;
+  /** 대항력 임차인 배당 계산 (해당 물건만) */
+  tenant?: TenantResult;
+}
+
+/** 서버가 계산해 보내는 판정 결과 (물건 본문은 빼고 ID만) */
+export type AnalysisLite = Omit<Analysis, 'p'> & { pid: string };
+
+/** 상세 화면 '내 입찰가'로 다시 계산한 값 */
+export interface BidQuote {
+  bid: number;
+  cost: CostResult;
+  prob: number | null;
+  loan: LoanResult | null;
+  need: number | null;
+  tenant: TenantResult | null;
 }
 
 export interface Memo { text: string; checks: Record<string, boolean> }
+
+/** 서버가 화면에 보내는 자료 한 묶음 (판정까지 끝난 상태) */
+export interface Workspace {
+  todayStr: string; // 한국 시간 기준 오늘
+  properties: Property[];
+  comps: Comp[];
+  configOverride: ConfigOverride;
+  cfg: Config;
+  clients: Client[];
+  activeClientId: string | null;
+  favs: string[];
+  memo: Record<string, Memo>;
+  /** 고객별 판정 결과. 키: 고객 ID, 고객 미선택은 '' */
+  analyses: Record<string, AnalysisLite[]>;
+  userName: string;
+}
 
 export interface Sample { properties: Property[]; comps: Comp[]; todayStr: string }

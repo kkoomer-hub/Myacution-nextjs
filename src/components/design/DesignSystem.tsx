@@ -109,6 +109,22 @@ export default function DesignSystem() {
         </Section>
       </div>
 
+      <Section title="입력 폼" sub=".filters > .field (.wide) · .form-actions · 저장 오류">
+        <div className="filters">
+          <div className="field"><label htmlFor="ds-f1">사건번호 *</label><input id="ds-f1" type="text" placeholder="2026타경12345" /></div>
+          <div className="field"><label htmlFor="ds-f2">감정가 * <span className="muted">20억</span></label><input id="ds-f2" type="number" defaultValue={2000000000} /></div>
+          <div className="field"><label htmlFor="ds-f3">파일</label><input id="ds-f3" type="file" /></div>
+          <div className="field wide"><label htmlFor="ds-f4">주소 *</label><input id="ds-f4" type="text" /></div>
+        </div>
+        <div className="notice warn" style={{ margin: '12px 0 10px' }}>법원을 입력하세요.</div>
+        <div className="form-actions">
+          <button className="btn">저장</button>
+          <button className="btn btn-outline">취소</button>
+          <span style={{ flex: 1 }} />
+          <button className="btn btn-ghost">삭제</button>
+        </div>
+      </Section>
+
       <Section title="표" sub=".table-wrap > table.data · 숫자 칸은 .r">
         <div className="table-wrap"><table className="data">
           <thead><tr><th>판정</th><th>단지·주소</th><th className="r">감정가</th><th className="r">감정가÷시세</th><th>매각기일</th></tr></thead>

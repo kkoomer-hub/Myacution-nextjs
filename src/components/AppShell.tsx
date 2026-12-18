@@ -1,14 +1,15 @@
 'use client';
 /* =========================================================
-   AppShell — 사이드바 · 상단바(화면 제목·판정 고객 선택기·오늘 날짜) · 모바일 메뉴
+   AppShell — 사이드바 · 상단바(화면 제목·판정 고객 선택기·오늘 날짜) · 모바일 메뉴 · 로그아웃
    ========================================================= */
-import { LayoutDashboard, MapPinned, Menu, Search, Settings, Users, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, MapPinned, Menu, Search, Settings, Upload, Users, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CONFIG } from '@/lib/config';
-import { PROPERTY_INDEX } from '@/lib/data/properties';
 import { actions, useAppOrNull } from '@/lib/state/AppStateProvider';
+import type { Property } from '@/lib/types';
+import { logoutAction } from '@/server/actions/auth';
 import { Select } from './ui/Select';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
@@ -16,23 +17,26 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/list', label: '물건 검색', icon: Search },
   { href: '/map', label: '지도 검색', icon: MapPinned },
   { href: '/clients', label: '고객 관리', icon: Users },
+  { href: '/imports', label: '자료 올리기', icon: Upload },
   { href: '/settings', label: '설정', icon: Settings },
 ];
 
 /** 경로 → 화면 제목 */
-export function titleFor(pathname: string): string {
+export function titleFor(pathname: string, properties: Property[] = []): string {
   if (pathname === '/') return '대시보드';
   if (pathname === '/list') return '물건 검색';
   if (pathname === '/map') return '지도 검색';
   if (pathname === '/clients') return '고객 관리';
   if (pathname === '/settings') return '설정';
   if (pathname === '/design') return '디자인 시스템';
+  if (pathname === '/imports') return '자료 올리기';
+  if (pathname === '/properties/new') return '물건 등록';
+  if (/^\/properties\/[^/]+\/edit$/.test(pathname)) return '물건 수정';
   const m = pathname.match(/^\/detail\/([^/]+)$/);
   if (m) {
     const id = decodeURIComponent(m[1]);
-    // 상세 경로는 빌드 때 만든 ID만 있다. 그 밖의 ID는 404 화면과 같은 제목을 써야 하이드레이션이 어긋나지 않는다.
-    const hit = PROPERTY_INDEX.find((x) => x.id === id);
-    if (hit) return hit.complex;
+    const hit = properties.find((x) => x.id === id);
+    return hit ? hit.complex : '물건 상세';
   }
   return '페이지를 찾을 수 없음';
 }
@@ -40,7 +44,7 @@ export function titleFor(pathname: string): string {
 /** 사이드바 하이라이트: 상세 화면에서는 '물건 검색'이 켜진다 */
 function isActive(href: string, pathname: string): boolean {
   if (href === '/') return pathname === '/';
-  if (href === '/list') return pathname === '/list' || pathname.startsWith('/detail/');
+  if (href === '/list') return pathname === '/list' || pathname.startsWith('/detail/') || pathname.startsWith('/properties/');
   if (href === '/settings') return pathname === '/settings' || pathname === '/design';
   return pathname === href;
 }
@@ -113,7 +117,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="sidebar-foot">판단 기준: 권리·가격·자금 3단 게이트<br />예상 낙찰가: 모델 v3</div>
+        <div className="sidebar-foot">
+          {data && <div className="who">{data.userName}</div>}
+          <form action={logoutAction}><button type="submit" className="btn btn-sm btn-ghost">로그아웃</button></form>
+        </div>
       </aside>
 
       <div className="main">
@@ -121,8 +128,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <button className="icon-btn menu-btn" aria-label="메뉴 열기" aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
             <Menu size={20} aria-hidden="true" />
           </button>
-          <h1 id="page-title">{titleFor(pathname)}</h1>
+          <h1 id="page-title">{titleFor(pathname, data?.sample.properties)}</h1>
           <span className="spacer" />
+          {data?.saving && <span className="small muted" role="status">저장 중</span>}
           <label htmlFor="client-picker" className="small muted" style={{ whiteSpace: 'nowrap' }}>판정 고객</label>
           <Select
             id="client-picker"
@@ -134,6 +142,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span className="today">{todayLabel}</span>
         </header>
         <main className="view">
+          {data?.error && (
+            <div className="notice warn save-error" role="alert">
+              {data.error} <button className="btn btn-sm btn-outline" onClick={() => actions.clearError()}>닫기</button>
+            </div>
+          )}
           {data ? children : <Skeleton />}
         </main>
       </div>

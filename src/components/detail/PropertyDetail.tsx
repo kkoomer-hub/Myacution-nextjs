@@ -4,14 +4,13 @@
    요약 헤더 · 3단 게이트 · 예상 낙찰가 3안 · 자금 · 부대비용 · 시세 · 낙찰사례 · 메모
    ========================================================= */
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
-import { costs, daysBefore, prob } from '@/lib/engine/estimate';
-import { limit } from '@/lib/engine/loan';
-import { analyze } from '@/lib/engine/screen';
+import { daysBefore } from '@/lib/engine/estimate';
 import { dateLabel, pct, pyeong, won, wonFull } from '@/lib/format';
-import { actions, useActiveClient, useApp, useModule } from '@/lib/state/AppStateProvider';
-import type { Analysis, Config, EstimateOk, Gate } from '@/lib/types';
+import { actions, useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
+import { quoteBidAction } from '@/server/actions/workspace';
+import type { Analysis, BidQuote, Client, EstimateOk, Gate } from '@/lib/types';
 import BidRangeChart from '../charts/BidRangeChart';
 import CompsChart from '../charts/CompsChart';
 import TradeChart from '../charts/TradeChart';
@@ -20,10 +19,8 @@ import { CommitInput, DDay, RightTags, StarButton, StatusMark, VerdictBadge, Ver
 import ScoreMeter from '../charts/ScoreMeter';
 
 export default function PropertyDetail({ id }: { id: string }) {
-  const d = useApp();
-  const client = useActiveClient();
-  const p = d.sample.properties.find((x) => x.id === id);
-  const a = useMemo(() => (p ? analyze(p, client, d.cfg, d.sample.comps) : null), [p, client, d.cfg, d.sample.comps]);
+  const all = useAnalyses();
+  const a = all.find((x) => x.p.id === id) || null;
 
   if (!a) return <div className="empty">물건을 찾을 수 없습니다. <Link href="/list">목록으로</Link></div>;
   return <DetailBody a={a} />;
@@ -38,6 +35,8 @@ function DetailBody({ a }: { a: Analysis }) {
 
   // 내 입찰가 — 같은 물건에 다시 들어오면 직전 값 유지
   const bid = d.bid.id === p.id && d.bid.value ? d.bid.value : (a.est.ok ? a.est.plans[0].bid : p.minPrice);
+  // 입찰가를 바꾸면 서버가 그 금액으로 다시 계산한다. 기본 금액은 판정 결과에 이미 들어 있다.
+  const q = useBidQuote(a, client, bid);
 
   const sec: ReactNode[] = [];
 
@@ -55,9 +54,14 @@ function DetailBody({ a }: { a: Analysis }) {
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>{p.complex}</div>
           <div className="muted">{p.address} · 전용 {p.areaM2}㎡ ({pyeong(p.areaM2)}평)</div>
+          {p.missing && p.missing.length > 0 && (
+            <div className="notice" style={{ marginTop: 4 }}>미입력: {p.missing.join(', ')}. 입력하기 전에는 점수에 기본값을 씁니다.</div>
+          )}
         </div>
         <div className="row">
           <StarButton id={p.id} style={{ fontSize: 22 }} />
+          {p.sourceUrl && <a className="btn btn-outline btn-sm" href={p.sourceUrl} target="_blank" rel="noopener noreferrer">마이옥션에서 보기</a>}
+          <Link className="btn btn-outline btn-sm" href={`/properties/${encodeURIComponent(p.id)}/edit`}>수정</Link>
           <Link className="btn btn-outline btn-sm" href="/list">목록</Link>
         </div>
       </div>
@@ -95,7 +99,7 @@ function DetailBody({ a }: { a: Analysis }) {
         </div>,
       );
     } else {
-      two.push(<EstimateCard key="est" a={a} e={a.est} cfg={cfg} bid={bid} />);
+      two.push(<EstimateCard key="est" a={a} e={a.est} bid={bid} q={q} />);
     }
   }
 
@@ -108,12 +112,13 @@ function DetailBody({ a }: { a: Analysis }) {
         </div>,
       );
     } else {
-      const ln = limit(p, client, bid, a.mkt.value, cfg);
-      const cost = costs(p, bid, cfg).total;
-      const need = bid + cost - ln.value;
+      const ln = q.loan;
+      const cost = q.cost.total;
+      const need = q.need ?? 0;
       const ok = need <= client.cash && client.cash >= p.minPrice * 0.1;
-      two.push(
-        <div key="funds" className="card"><h2>자금·대출 한도 <span className="sub">{client.name} · 입찰가 {won(bid)} 기준</span></h2>
+      if (!ln) two.push(<div key="funds" className="card"><h2>자금·대출 한도</h2><div className="empty">계산 중</div></div>);
+      else two.push(
+        <div key="funds" className="card" aria-busy={q.pending}><h2>자금·대출 한도 <span className="sub">{client.name} · 입찰가 {won(q.bid)} 기준{q.pending ? ' · 계산 중' : ''}</span></h2>
           {ln.manual ? (
             <div className="notice warn">{tidy(ln.binding)}: {won(ln.value)}</div>
           ) : (
@@ -133,7 +138,7 @@ function DetailBody({ a }: { a: Analysis }) {
           )}
           <dl className="kv" style={{ marginTop: 12 }}>
             <dt>대출 한도</dt><dd className="strong">{won(ln.value)}</dd>
-            <dt>입찰가 + 부대비용</dt><dd>{won(bid + cost)}</dd>
+            <dt>입찰가 + 부대비용</dt><dd>{won(q.bid + cost)}</dd>
             <dt>필요 현금</dt><dd className={`strong ${need > client.cash ? 'up' : ''}`}>{won(need)}</dd>
             <dt>가용 현금</dt><dd>{won(client.cash)}</dd>
             <dt>입찰보증금 (최저가 10%)</dt><dd>{won(p.minPrice * 0.1)}</dd>
@@ -150,12 +155,12 @@ function DetailBody({ a }: { a: Analysis }) {
 
   /* 부대비용 */
   if (isOn('det.costs')) {
-    const c = costs(p, bid, cfg);
+    const c = q.cost;
     two.push(
-      <div key="costs" className="card"><h2>부대비용 <span className="sub">입찰가 {won(bid)} 기준</span></h2>
+      <div key="costs" className="card" aria-busy={q.pending}><h2>부대비용 <span className="sub">입찰가 {won(q.bid)} 기준{q.pending ? ' · 계산 중' : ''}</span></h2>
         <table className="data data-kv"><tbody>
           {c.items.map((x) => <tr key={x.label}><td>{x.label}</td><td className="r">{won(x.value)}</td></tr>)}
-          <tr><td className="strong">합계</td><td className="r strong">{won(c.total)} <span className="muted small">({pct(c.total / bid)})</span></td></tr>
+          <tr><td className="strong">합계</td><td className="r strong">{won(c.total)} <span className="muted small">({pct(c.total / q.bid)})</span></td></tr>
         </tbody></table>
       </div>,
     );
@@ -231,7 +236,7 @@ function VerdictPanel({ a }: { a: Analysis }) {
         <span className="vp-note">세 단계 중 가장 낮은 결과</span>
       </div>
       <ol className="vp-rows">
-        {a.gates.map((g, i) => <GateRow key={g.name} g={g} i={i} malso={a.p.malso} />)}
+        {a.gates.map((g, i) => <GateRow key={g.name} g={g} i={i} malso={a.p.malso} safeBid={i === 0 ? a.tenant?.minSafeBid ?? null : null} />)}
       </ol>
       {sc ? (
         <div className="vp-score">
@@ -246,11 +251,12 @@ function VerdictPanel({ a }: { a: Analysis }) {
   );
 }
 
-function GateRow({ g, i, malso }: { g: Gate; i: number; malso: string }) {
+function GateRow({ g, i, malso, safeBid }: { g: Gate; i: number; malso: string; safeBid: number | null }) {
   const items = [
     ...g.reasons.map((r) => <li key={'r' + r} className="up">{tidy(r)}</li>),
     ...g.checks.map((r) => <li key={'c' + r}>확인: {tidy(r)}</li>),
     ...g.cautions.map((r) => <li key={'w' + r} className="warn-text">주의: {tidy(r)}</li>),
+    ...(g.notes || []).map((r) => <li key={'n' + r}>{tidy(r)}</li>),
   ];
   return (
     <li className={`vp-row r-${g.skipped ? 'skip' : g.verdict}`}>
@@ -261,12 +267,13 @@ function GateRow({ g, i, malso }: { g: Gate; i: number; malso: string }) {
           ? <span className="muted">고객을 고르면 판정합니다</span>
           : items.length ? <ul>{items}</ul> : <span className="muted">해당 없음</span>}
         {i === 0 && <span className="malso">말소기준권리 {malso}</span>}
+        {safeBid != null && <span className="malso">임차인 보증금 전액 배당: 낙찰가 {won(safeBid)} 이상</span>}
       </div>
     </li>
   );
 }
 
-function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Config; bid: number }) {
+function EstimateCard({ a, e, bid, q }: { a: Analysis; e: EstimateOk; bid: number; q: Quote }) {
   const p = a.p;
   // 입력하는 동안만 쓰는 값 — 낙찰확률·억 단위 금액만 실시간으로 바뀐다
   const [draft, setDraft] = useState<number | null>(null);
@@ -304,7 +311,7 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
           })}</tbody>
         </table>
       </div>
-      <BidRangeChart e={e} minPrice={p.minPrice} market={a.mkt.value} breakEven={a.breakEven} bid={shown} bidProb={prob(shown, e.pred, cfg)} />
+      <BidRangeChart e={e} minPrice={p.minPrice} market={a.mkt.value} breakEven={a.breakEven} bid={q.bid} bidProb={q.prob ?? 0} />
       <dl className="kv small" style={{ marginTop: 14 }}>
         <dt>68% 예측구간</dt><dd>{won(e.interval[0])} ~ {won(e.interval[1])}</dd>
         <dt>수익성 한계선</dt><dd>{won(a.breakEven)} <span className="muted">(입찰가+부대비용 = 시세)</span></dd>
@@ -321,12 +328,49 @@ function EstimateCard({ a, e, cfg, bid }: { a: Analysis; e: EstimateOk; cfg: Con
           onDraft={(raw) => setDraft(+raw || 0)}
           onCommit={commit}
         />
-        <span className="num">낙찰확률 <b>{pct(prob(shown, e.pred, cfg), 0)}</b></span>
+        <span className="num">낙찰확률 <b>{draft != null || q.pending ? '계산 중' : pct(q.prob, 0)}</b></span>
         <span className="small muted">{won(shown)}</span>
       </div>
+      {q.tenant && !q.pending && q.tenant.status === 'exclude' && (
+        <div className="notice warn" role="alert" style={{ marginTop: 8 }}>
+          이 금액으로 낙찰받으면 대항력 임차인의 보증금 {won(q.tenant.assumed)}을 떠안습니다.
+          {q.tenant.minSafeBid != null ? ` 전액 배당이 되려면 ${won(q.tenant.minSafeBid)} 이상이어야 합니다.` : ''}
+        </div>
+      )}
       <p className="small muted" style={{ marginBottom: 0 }}>과거 사례 기반 추정이며 최종 입찰가는 고객이 결정합니다. 응찰자수 등 사후 변수는 쓰지 않습니다.</p>
     </div>
   );
+}
+
+type Quote = BidQuote & { pending: boolean };
+
+/** 입찰가에 따라 달라지는 값. 기본 입찰가는 서버가 보낸 판정 결과를 그대로 쓰고, 바꾼 금액은 서버에 다시 묻는다. */
+function useBidQuote(a: Analysis, client: Client | null, bid: number): Quote {
+  const base = useMemo<BidQuote>(() => {
+    const plan = a.est.ok ? a.est.plans.find((pl) => pl.bid === a.bid) : undefined;
+    return {
+      bid: a.bid, cost: a.cost, prob: plan ? plan.prob : null,
+      loan: a.gates[2].loan ?? null, need: a.gates[2].need ?? null, tenant: a.tenant ?? null,
+    };
+  }, [a]);
+  const key = `${a.p.id}|${client ? client.id : ''}|${bid}`;
+  const [got, setGot] = useState<{ key: string; base: BidQuote; quote: BidQuote } | null>(null);
+  const isBase = bid === a.bid;
+
+  useEffect(() => {
+    if (isBase) return;
+    let stale = false;
+    quoteBidAction(a.p.id, client ? client.id : null, bid).then((r) => {
+      if (!stale && r.ok) setGot({ key, base, quote: r.quote });
+    }).catch(() => { /* 연결 오류: 이전 값을 그대로 둔다 */ });
+    return () => { stale = true; };
+    // base가 바뀌면(고객 정보·판정 기준 수정) 같은 금액도 다시 계산한다
+  }, [isBase, key, base, a.p.id, client, bid]);
+
+  if (isBase) return { ...base, pending: false };
+  if (got && got.key === key && got.base === base) return { ...got.quote, pending: false };
+  // 응답 전: 직전 값을 흐리게 보여 준다
+  return { ...(got ? got.quote : base), pending: true };
 }
 
 function MemoCard({ id, checklist }: { id: string; checklist: string[] }) {

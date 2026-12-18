@@ -4,6 +4,7 @@
    필터·정렬 상태는 앱 상태에 두어 다른 화면에 다녀와도 유지된다 (새로고침하면 초기화).
    ========================================================= */
 import { ChevronDown, ChevronUp, Map as MapIcon, Star, Table2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CATEGORIES } from '@/lib/config';
@@ -95,6 +96,11 @@ export default function PropertyList() {
 
   return (
     <>
+      <div className="form-actions" style={{ marginBottom: 12 }}>
+        <Link className="btn btn-sm" href="/properties/new">물건 등록</Link>
+        <Link className="btn btn-sm btn-outline" href="/imports">파일로 올리기</Link>
+        {all.length === 0 && <span className="small muted">등록된 물건이 없습니다. 직접 등록하거나 CSV 파일로 올리세요.</span>}
+      </div>
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={S.cat === t.id} className={S.cat === t.id ? 'active' : ''} onClick={() => set({ cat: t.id })}>

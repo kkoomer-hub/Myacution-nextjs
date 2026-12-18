@@ -110,7 +110,7 @@ export function estimate(p: Property, comps: Comp[], mkt: number | null, cfg: Co
 
   // 균형안: 감정가÷시세가 비슷한 사례의 중심 낙찰가율
   let balanced: number, balNote: string;
-  const sim = am ? anchor.filter((c) => Math.abs(c.am - am) <= m.similarAmBand) : [];
+  const sim = am ? anchor.filter((c) => c.am != null && Math.abs(c.am - am) <= m.similarAmBand) : [];
   if (sim.length >= 2) {
     balanced = p.appraisal * median(sim.map((c) => c.rate));
     balNote = `감정가÷시세 유사사례 ${sim.length}건 중앙값`;

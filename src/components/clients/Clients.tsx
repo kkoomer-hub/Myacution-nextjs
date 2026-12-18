@@ -1,16 +1,15 @@
 'use client';
 /* =========================================================
    Clients — 고객 관리 · 예산 매칭
-   고객 ID는 브라우저에서 새로 생기므로 경로 대신 쿼리 문자열(/clients?id=c1)을 쓴다.
+   고객은 DB에 저장한다. 연락처는 서버에서 암호화한다. 판정(매칭)은 서버가 계산해 보낸 결과를 쓴다.
    ========================================================= */
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATEGORIES, HOUSE_STATUS } from '@/lib/config';
-import { newClient } from '@/lib/data/clients';
-import { analyze, VERDICT } from '@/lib/engine/screen';
+import { VERDICT } from '@/lib/engine/screen';
 import { won } from '@/lib/format';
-import { actions, useActiveClient, useApp } from '@/lib/state/AppStateProvider';
+import { actions, useActiveClient, useAnalyses, useApp } from '@/lib/state/AppStateProvider';
 import type { Cat, Client, HouseStatus } from '@/lib/types';
 import { Chip, CommitInput, Select, VerdictBadge } from '../ui';
 
@@ -28,10 +27,12 @@ export default function Clients() {
   // 다른 고객으로 옮기면 맨 위로
   useEffect(() => { window.scrollTo(0, 0); }, [selId]);
 
-  const addClient = () => {
-    const id = 'c' + Date.now().toString(36);
-    actions.saveClients([...list, newClient(id)]);
-    router.push(href(id));
+  const [adding, setAdding] = useState(false);
+  const addClient = async () => {
+    setAdding(true);
+    const id = await actions.createClient();
+    setAdding(false);
+    if (id) router.push(href(id));
   };
 
   return (
@@ -43,7 +44,7 @@ export default function Clients() {
             <span className="small muted">{HOUSE_STATUS[x.houseStatus]}</span>
           </li>
         ))}</ul>
-        <button className="btn btn-outline btn-sm" style={{ marginTop: 12 }} onClick={addClient}>+ 고객 추가</button>
+        <button className="btn btn-outline btn-sm" style={{ marginTop: 12 }} onClick={addClient} disabled={adding}>+ 고객 추가</button>
       </div>
       {c ? <ClientDetail key={c.id} c={c} /> : <div className="card empty">고객을 선택하세요</div>}
     </div>
@@ -52,11 +53,9 @@ export default function Clients() {
 
 function ClientDetail({ c }: { c: Client }) {
   const router = useRouter();
-  const d = useApp();
-  const active = useActiveClient();
   const save = (patch: Partial<Client>) => actions.updateClient(c.id, patch);
 
-  const res = useMemo(() => d.sample.properties.map((p) => analyze(p, c, d.cfg, d.sample.comps)), [d.sample, d.cfg, c]);
+  const res = useAnalyses(c);
   const matched = res.filter((a) => a.verdict === 'pass' || a.verdict === 'caution')
     .sort((x, y) => (y.score ? y.score.total : 0) - (x.score ? x.score.total : 0));
   const fundOnly = res.filter((a) => a.gates[2].verdict !== 'exclude' && a.verdict !== 'pass' && a.verdict !== 'caution');
@@ -69,9 +68,8 @@ function ClientDetail({ c }: { c: Client }) {
   };
 
   const remove = () => {
-    if (!confirm(`${c.name} 고객을 삭제할까요?`)) return;
-    actions.saveClients(d.clients.filter((x) => x.id !== c.id));
-    if (active && active.id === c.id) actions.setActiveClient(null);
+    if (!confirm(`${c.name} 고객을 삭제할까요? 연락처를 포함한 고객 정보가 지워지며 되돌릴 수 없습니다.`)) return;
+    void actions.deleteClient(c.id);
     router.push('/clients');
   };
 
@@ -89,6 +87,14 @@ function ClientDetail({ c }: { c: Client }) {
               id="c-houseStatus" value={c.houseStatus} onChange={(v) => save({ houseStatus: v as HouseStatus })}
               options={Object.entries(HOUSE_STATUS).map(([k, v]) => ({ value: k, label: v }))}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="c-phone">전화번호</label>
+            <CommitInput type="text" id="c-phone" inputMode="tel" autoComplete="off" value={c.phone || ''} onCommit={(v) => save({ phone: v })} />
+          </div>
+          <div className="field">
+            <label htmlFor="c-email">이메일</label>
+            <CommitInput type="text" id="c-email" inputMode="email" autoComplete="off" value={c.email || ''} onCommit={(v) => save({ email: v })} />
           </div>
           <NumField c={c} k="income" label="본인 연소득" />
           <NumField c={c} k="coupleIncome" label="부부합산 연소득" />
@@ -115,6 +121,11 @@ function ClientDetail({ c }: { c: Client }) {
           <label htmlFor="c-note">메모</label>
           <CommitInput type="text" id="c-note" value={c.note || ''} onCommit={(v) => save({ note: v })} />
         </div>
+        <label className="check" style={{ marginTop: 12 }}>
+          <input type="checkbox" checked={!!c.consentAt} onChange={(e) => actions.updateClient(c.id, { consent: e.target.checked }, { consentAt: e.target.checked ? new Date().toISOString() : null })} />
+          개인정보 수집·이용 동의를 받음{c.consentAt ? ` (${c.consentAt.slice(0, 10)} 기록)` : ''}
+        </label>
+        <p className="small muted" style={{ margin: '6px 0 0' }}>연락처는 암호화해 저장합니다. 주민등록번호, 신분증, 계좌번호는 적지 마세요.</p>
         <div className="row" style={{ marginTop: 14 }}>
           <button className="btn btn-sm" onClick={() => { actions.setActiveClient(c.id); router.push('/list'); }}>이 고객으로 판정하기</button>
           <button className="btn btn-sm btn-ghost" onClick={remove}>삭제</button>

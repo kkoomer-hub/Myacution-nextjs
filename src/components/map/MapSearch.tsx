@@ -9,7 +9,7 @@ import { Maximize2, Minimize2, RotateCcw, RotateCw, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES } from '@/lib/config';
-import { GEO_IS_APPROXIMATE, PROPERTY_GEO } from '@/lib/data/geo';
+import { GEO_IS_APPROXIMATE, geoOf } from '@/lib/data/geo';
 import { VERDICT } from '@/lib/engine/screen';
 import { dateLabel, won } from '@/lib/format';
 import type { Kakao } from '@/lib/kakao';
@@ -26,6 +26,7 @@ export default function MapSearch() {
   const d = useApp();
   const all = useAnalyses();
   const { status, kakao } = useKakao();
+  const geoById = (id: string) => { const a = all.find((x) => x.p.id === id); return a ? geoOf(a.p) : null; };
 
   const [cat, setCat] = useState('all');
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
@@ -91,7 +92,7 @@ export default function MapSearch() {
     pinEls.current.clear();
     const bounds = new kakao.maps.LatLngBounds();
     const pins = items.flatMap((a) => {
-      const g = PROPERTY_GEO[a.p.id];
+      const g = geoOf(a.p);
       if (!g) return [];
       const pos = new kakao.maps.LatLng(g.lat, g.lng);
       bounds.extend(pos);
@@ -131,7 +132,7 @@ export default function MapSearch() {
     link.current = l;
     l.setRoads(roads);
     // 시작 위치: 고른 물건 → 없으면 지도 가운데
-    const g = sel ? PROPERTY_GEO[sel] : null;
+    const g = sel ? geoById(sel) : null;
     l.moveTo(g ? new kakao.maps.LatLng(g.lat, g.lng) : m.getCenter(), 300, () => setRvState('none'));
     return () => {
       l.destroy();
@@ -160,7 +161,7 @@ export default function MapSearch() {
   /** 목록에서 고르면 지도를 그 물건으로 옮긴다 (로드뷰가 열려 있으면 로드뷰도) */
   const focus = (id: string) => {
     setSel(id);
-    const g = PROPERTY_GEO[id], m = map.current;
+    const g = geoById(id), m = map.current;
     if (!g || !m) return;
     const pos = new kakao.maps.LatLng(g.lat, g.lng);
     if (m.getLevel() > 5) m.setLevel(5);
@@ -169,7 +170,7 @@ export default function MapSearch() {
   };
   const openRoadview = () => {
     if (rvOpen) {
-      const g = sel ? PROPERTY_GEO[sel] : null;
+      const g = sel ? geoById(sel) : null;
       if (g) link.current?.moveTo(new kakao.maps.LatLng(g.lat, g.lng), 300);
       return;
     }

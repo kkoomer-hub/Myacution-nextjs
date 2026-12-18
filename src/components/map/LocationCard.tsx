@@ -7,8 +7,8 @@
    ========================================================= */
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { GEO_IS_APPROXIMATE, PROPERTY_GEO } from '@/lib/data/geo';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { GEO_IS_APPROXIMATE, geoOf } from '@/lib/data/geo';
 import { kakaoMapLink, kakaoRoadviewLink, type Kakao } from '@/lib/kakao';
 import { useApp } from '@/lib/state/AppStateProvider';
 import type { Property, Verdict } from '@/lib/types';
@@ -31,7 +31,8 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
   const [roads, setRoads] = useState(false); // 로드뷰 길(파란 선)은 기본으로 끈다
   const [rv, setRv] = useState<'loading' | 'ok' | 'none'>('loading');
   const [miss, setMiss] = useState(false);
-  const g = PROPERTY_GEO[p.id];
+  const { lat, lng } = p;
+  const g = useMemo(() => geoOf({ lat, lng }), [lat, lng]);
 
   // 지도 + 로드뷰 — 물건이 바뀌면 컴포넌트를 새로 만든다 (key={p.id})
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function LocationCard({ p, verdict }: { p: Property; verdict: Ver
 
     sample.properties.forEach((o) => {
       if (o.id === p.id) return;
-      const og = PROPERTY_GEO[o.id];
+      const og = geoOf(o);
       if (!og) return;
       const content = makePin(o, { onClick: () => router.push(`/detail/${encodeURIComponent(o.id)}`) });
       new kakao.maps.CustomOverlay({ map: m, position: new kakao.maps.LatLng(og.lat, og.lng), content, yAnchor: 1.15, clickable: true, zIndex: 1 });

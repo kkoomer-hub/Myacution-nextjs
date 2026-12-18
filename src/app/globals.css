@@ -258,7 +258,7 @@ table.data { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 /* 폼 */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label, .field .label { font-size: var(--fs-small); color: var(--muted); }
-input[type=text], input[type=search], input[type=number], input[type=date], select, textarea {
+input[type=text], input[type=search], input[type=number], input[type=date], input[type=email], input[type=password], select, textarea {
   font: 400 14px/1.5 var(--font); color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm);
   padding: 6px 10px; min-width: 0; width: 100%;
@@ -488,3 +488,19 @@ details.table-toggle[open] > summary { margin-bottom: 6px; }
 .ds-spec > code, .ds-swatch code { font-size: 11px; color: var(--muted); }
 .ds-spec .row { gap: 12px; }
 @media (max-width: 480px) { .ds-spec { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+/* ---------- 로그인 · 저장 안내 · 입력 폼 ---------- */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--bg); }
+.login .card { width: 100%; max-width: 360px; }
+.login .brand { height: auto; padding: 0 0 16px; margin-bottom: 16px; }
+.sidebar-foot .who { margin-bottom: 6px; overflow-wrap: anywhere; }
+.sidebar-foot .btn { padding-left: 0; }
+.save-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+/* 입력 폼(.filters)에서 한 줄을 다 쓰는 칸 */
+.filters .wide { grid-column: 1 / -1; }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input[type=file] { font: 400 14px/1.5 var(--font); color: var(--text); max-width: 100%; }
+input[type=file]::file-selector-button {
+  font: 500 13px/1.5 var(--font); color: var(--primary); background: var(--surface);
+  border: 1px solid var(--primary); border-radius: var(--r-sm); padding: 4px 12px; margin-right: 10px; cursor: pointer;
+}

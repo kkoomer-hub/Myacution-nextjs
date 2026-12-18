@@ -6,7 +6,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { HOUSE_STATUS } from '@/lib/config';
 import { daysBefore } from '@/lib/engine/estimate';
-import { analyze } from '@/lib/engine/screen';
 import { dateLabel, pct, won } from '@/lib/format';
 import { useActiveClient, useAnalyses, useApp, useModule } from '@/lib/state/AppStateProvider';
 import type { Verdict } from '@/lib/types';
@@ -93,7 +92,7 @@ export default function Dashboard() {
 
   if (isOn('dash.clients')) {
     const cl = d.clients.map((c) => {
-      const res = d.sample.properties.map((p) => analyze(p, c, d.cfg, d.sample.comps));
+      const res = d.analysesBy[c.id] ?? [];
       const ok = res.filter((a) => a.verdict === 'pass' || a.verdict === 'caution').length;
       return { c, ok };
     });

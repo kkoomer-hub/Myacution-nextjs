@@ -1,5 +1,5 @@
 /* =========================================================
-   geo.ts — 샘플 물건 위치 (위도·경도)
+   geo.ts — 물건 위치 (위도·경도). 아래 표는 로컬 미리보기용 샘플 좌표다
    샘플 물건은 가상이라 정확한 번지가 없다. 카카오 주소 검색으로 받은
    '법정동 중심 좌표'를 쓴다 (2026-12-11 조회). 실데이터 연동 시에는
    물건 주소를 주소→좌표 변환해서 이 자리를 대신한다.
@@ -26,5 +26,10 @@ export const PROPERTY_GEO: Record<string, LatLng> = {
   '2025-16741': { lat: 37.60658, lng: 127.34872 }, // 경기 양평군 서종면
 };
 
-/** 좌표가 법정동 중심값인지 (샘플 데이터는 전부 그렇다) */
-export const GEO_IS_APPROXIMATE = true;
+/** 좌표가 법정동 중심값인지. 실제 물건은 등록할 때 넣은 좌표를 쓴다. */
+export const GEO_IS_APPROXIMATE = false;
+
+/** 물건의 좌표. 등록할 때 넣지 않았으면 null (지도에 표시하지 않는다) */
+export function geoOf(p: { lat?: number | null; lng?: number | null }): LatLng | null {
+  return p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
+}

@@ -1,0 +1,23 @@
+/* =========================================================
+   db/types.ts — 저장소가 할 수 있는 일 (조회·추가·수정·삭제뿐이다)
+   ========================================================= */
+
+export type Row = Record<string, unknown>;
+
+export interface Where {
+  /** 모든 칸이 같은 줄 */
+  eq?: Row;
+  /** 칸 값이 목록 안에 있는 줄 */
+  in?: { col: string; values: unknown[] };
+}
+
+export interface Driver {
+  /** 조건에 맞는 줄을 끝까지 읽는다. order: 순서를 정할 칸 (나눠 읽을 때 빠지는 줄이 없게) */
+  select(table: string, order: string, where?: Where): Promise<Row[]>;
+  insert(table: string, rows: Row[]): Promise<void>;
+  /** 같은 키가 있으면 덮어쓰고 없으면 추가한다. onConflict: 키 칸 (쉼표로 구분) */
+  upsert(table: string, rows: Row[], onConflict: string): Promise<void>;
+  /** 조건에 맞는 줄을 고치고, 고친 줄 수를 돌려준다 */
+  update(table: string, patch: Row, eq: Row): Promise<number>;
+  remove(table: string, where: Where): Promise<number>;
+}
